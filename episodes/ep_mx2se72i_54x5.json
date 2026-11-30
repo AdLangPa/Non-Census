@@ -1,6 +1,6 @@
 {
   "id": "ep_mx2se72i_54x5",
-  "name": "Untitled Episode",
+  "name": "CNS Accounting Solutions",
   "framing": {
     "title": "NON-CENSUS",
     "logoUrl": null,
@@ -17,6 +17,12 @@
     },
     {
       "id": "c_8gya9",
+      "name": "",
+      "subtext": "",
+      "photoUrl": null
+    },
+    {
+      "id": "c_nrqs6",
       "name": "",
       "subtext": "",
       "photoUrl": null
