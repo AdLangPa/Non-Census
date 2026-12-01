@@ -122,6 +122,14 @@
       "correct": 0,
       "source": "YouGov Canada, October 2026, n 1,001",
       "host_notes": "20% didn't care either way"
+    },
+    {
+      "id": "q_mx3ze5ntgwl",
+      "type": "tiebreaker",
+      "text": "What percentage of Canadians never tip at a restaurant?",
+      "answer": 6,
+      "unit": "%",
+      "source": "YouGov Canada, October 2026, n 1,001"
     }
   ]
 }
