@@ -803,7 +803,7 @@ body::before {
   opacity: 0; transform: translateX(-4px);
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
-.revealed .q-break-pct { opacity: 1; transform: translateX(0); }
+.q-break-row.revealed .q-break-pct { opacity: 1; transform: translateX(0); }
 
 /* ─────── RANKING ─────── */
 /* Scatter tiles — pre-reveal items floating in stage */
@@ -2738,13 +2738,21 @@ function renderNameAsMany(q) {
 function renderGuessBreakdown(q) {
   const opts = q.options || [];
   return `<p class="q-text q-text-sm">${safeRich(q.text || '')}</p>
-    <div class="q-break-rows">
-      ${opts.map(o => `<div class="q-break-row">
+    <div class="q-break-rows" data-gb-total="${opts.length}">
+      ${opts.map((o, i) => `<div class="q-break-row" data-gb-row="${i}">
         <div class="q-break-label">${safeRich(o.label || '')}</div>
         <div class="q-break-pct">${o.pct != null ? escHtml(o.pct) + '%' : ''}</div>
       </div>`).join('')}
     </div>
     ${renderSourceStrip(q)}`;
+}
+
+function applyGuessBreakdownState(slide, count) {
+  const rows = slide.querySelectorAll('.q-break-row[data-gb-row]');
+  rows.forEach(row => {
+    const idx = parseInt(row.dataset.gbRow, 10);
+    row.classList.toggle('revealed', idx < count);
+  });
 }
 
 function renderRanking(q) {
@@ -3053,6 +3061,7 @@ function applyRevealedClasses() {
     const wasRevealed = s.classList.contains('revealed');
     const rankList = s.querySelector('.q-rank-stage');
     const hlStage = s.querySelector('.q-hl-current');
+    const gbStage3 = s.querySelector('.q-break-rows[data-gb-total]');
     if (rankList) {
       // Ranking: state.revealed[k] is a count (0..N); slide-level 'revealed' only when full
       const count = (k && typeof state.revealed[k] === 'number') ? state.revealed[k] : 0;
@@ -3066,6 +3075,12 @@ function applyRevealedClasses() {
       const maxStep = items.length * 2;
       applyHigherLowerState(s, step);
       s.classList.toggle('revealed', step >= maxStep && maxStep > 0);
+    } else if (gbStage3) {
+      // Guess Breakdown: state.revealed[k] is a count (0..N rows); slide-level 'revealed' when full
+      const count = (k && typeof state.revealed[k] === 'number') ? state.revealed[k] : 0;
+      const total = parseInt(gbStage3.dataset.gbTotal, 10) || 0;
+      applyGuessBreakdownState(s, count);
+      s.classList.toggle('revealed', count >= total && total > 0);
     } else {
       s.classList.toggle('revealed', !!(k && state.revealed[k]));
     }
@@ -3084,6 +3099,7 @@ function handleAdvance() {
     // Ranking question: reveal one item at a time
     const rankList = slide.querySelector('.q-rank-stage');
     const hlStage = slide.querySelector('.q-hl-current');
+    const gbStage = slide.querySelector('.q-break-rows[data-gb-total]');
     if (rankList) {
       const total = parseInt(rankList.dataset.rankTotal, 10) || 0;
       const cur = typeof state.revealed[k] === 'number' ? state.revealed[k] : 0;
@@ -3104,6 +3120,20 @@ function handleAdvance() {
         return;
       }
       // already fully revealed → fall through to advance
+    } else if (gbStage) {
+      const total = parseInt(gbStage.dataset.gbTotal, 10) || 0;
+      const cur = typeof state.revealed[k] === 'number' ? state.revealed[k] : 0;
+      if (cur < total) {
+        const nextCount = cur + 1;
+        if (k) state.revealed[k] = nextCount;
+        applyGuessBreakdownState(slide, nextCount);
+        if (nextCount === total) { slide.classList.add('revealed'); refitSlideQuestionText(slide); }
+        updateHint();
+        updatePresenterSurface();
+        broadcastState();
+        return;
+      }
+      // fully done → fall through to advance
     } else if (hlStage) {
       const items = hlStage.querySelectorAll('.q-hl-item-card');
       const total = items.length;
@@ -3140,6 +3170,7 @@ function handleRetreat() {
     const k = slideKey(state.current);
     const rankList = slide.querySelector('.q-rank-stage');
     const hlStage2 = slide.querySelector('.q-hl-current');
+    const gbStage2 = slide.querySelector('.q-break-rows[data-gb-total]');
     if (rankList) {
       const cur = typeof state.revealed[k] === 'number' ? state.revealed[k] : 0;
       if (cur > 0) {
@@ -3151,6 +3182,19 @@ function handleRetreat() {
         }
         slide.classList.remove('revealed');
         applyRankingState(slide, nextCount);
+        refitSlideQuestionText(slide);
+        updateHint();
+        updatePresenterSurface();
+        broadcastState();
+        return;
+      }
+    } else if (gbStage2) {
+      const cur = typeof state.revealed[k] === 'number' ? state.revealed[k] : 0;
+      if (cur > 0) {
+        const nextCount = cur - 1;
+        if (nextCount === 0) { if (k) delete state.revealed[k]; } else if (k) state.revealed[k] = nextCount;
+        slide.classList.remove('revealed');
+        applyGuessBreakdownState(slide, nextCount);
         refitSlideQuestionText(slide);
         updateHint();
         updatePresenterSurface();
@@ -3689,6 +3733,7 @@ function updatePresenterSurface() {
   // Advance button label
   const rankList = cur ? cur.querySelector('.q-rank-stage') : null;
   const hlStage3 = cur ? cur.querySelector('.q-hl-current') : null;
+  const gbStage4 = cur ? cur.querySelector('.q-break-rows[data-gb-total]') : null;
   if (rankList) {
     const total = parseInt(rankList.dataset.rankTotal, 10) || 0;
     const k = slideKey(state.current);
@@ -3713,6 +3758,20 @@ function updatePresenterSurface() {
       const isRevealStep = nextStep % 2 === 0;
       const itemNum = Math.floor((nextStep - 1) / 2) + 1;
       pbarAdvance.textContent = isRevealStep ? `Reveal Item ${itemNum}` : `Show Item ${itemNum}`;
+      pbarAdvance.disabled = false;
+    } else if (state.current === slides.length - 1) {
+      pbarAdvance.textContent = 'End';
+      pbarAdvance.disabled = true;
+    } else {
+      pbarAdvance.textContent = 'Next →';
+      pbarAdvance.disabled = false;
+    }
+  } else if (gbStage4) {
+    const total = parseInt(gbStage4.dataset.gbTotal, 10) || 0;
+    const k3 = slideKey(state.current);
+    const gbCount = (k3 && typeof state.revealed[k3] === 'number') ? state.revealed[k3] : 0;
+    if (gbCount < total) {
+      pbarAdvance.textContent = `Reveal ${gbCount + 1} of ${total}`;
       pbarAdvance.disabled = false;
     } else if (state.current === slides.length - 1) {
       pbarAdvance.textContent = 'End';
