@@ -86,7 +86,7 @@
           "stat": "53"
         },
         {
-          "name": "Tourtière",
+          "name": "TourtiÃ¨re",
           "stat": "10"
         },
         {
@@ -108,7 +108,6 @@
       "id": "q_mx3zc9ndny8",
       "type": "two_choice",
       "text": "What do Canadians say is the proper way to hang toilet paper?",
-      "label": "",
       "options": [
         {
           "text": "Overhand",
