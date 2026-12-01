@@ -103,6 +103,25 @@
         }
       ],
       "source": "YouGov Canada, October 2026, n 1,001"
+    },
+    {
+      "id": "q_mx3zc9ndny8",
+      "type": "two_choice",
+      "text": "What do Canadians say is the proper way to hang toilet paper?",
+      "label": "",
+      "options": [
+        {
+          "text": "Overhand",
+          "pct": 57
+        },
+        {
+          "text": "Underhand",
+          "pct": 21
+        }
+      ],
+      "correct": 0,
+      "source": "YouGov Canada, October 2026, n 1,001",
+      "host_notes": "20% didn't care either way"
     }
   ]
 }
