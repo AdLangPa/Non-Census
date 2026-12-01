@@ -30,10 +30,12 @@
   ],
   "questions": [
     {
-      "id": "q_mx3yi0omfip",
-      "type": "guess_pct",
+      "id": "q_mx3yoitqh6v",
+      "type": "over_under",
       "text": "In the last 12 months, what percentage of Canadians faked being busy when the boss walked by?",
-      "answer": 15,
+      "number": 25,
+      "correct": "under",
+      "actual": 15,
       "note": "",
       "source": "YouGov Canada, October 2026, n 1,001"
     },
@@ -67,13 +69,11 @@
       "host_notes": "These are listed in the order they were given to respondents, not based on results"
     },
     {
-      "id": "q_mx3yoitqh6v",
-      "type": "over_under",
-      "text": "In the last 12 months, what percentage of Canadians faked being busy when the boss walked by?",
-      "number": 25,
-      "correct": "under",
-      "actual": 15,
-      "note": "",
+      "id": "q_mx3yi0omfip",
+      "type": "guess_pct",
+      "text": "What percentage of Canadians change their bedsheets less frequently than once a month?",
+      "answer": 10,
+      "note": "Men 11%, Women 9%",
       "source": "YouGov Canada, October 2026, n 1,001"
     }
   ]
