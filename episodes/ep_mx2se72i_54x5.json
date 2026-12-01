@@ -57,6 +57,14 @@
       ],
       "source": "YouGov Canada, October 2026, n 1,001",
       "host_notes": "These are listed in the order they were given to respondents, not based on results"
+    },
+    {
+      "id": "q_mx3yi0omfip",
+      "type": "guess_pct",
+      "text": "In the last 12 months, what percentage of Canadians faked being busy when the boss walked by?",
+      "answer": 15,
+      "note": "",
+      "source": "YouGov Canada, October 2026, n 1,001"
     }
   ]
 }
