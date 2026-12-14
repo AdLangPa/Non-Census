@@ -1953,6 +1953,9 @@ body.audience-mode.aud-pointer.aud-fs #aud-fs { display: none; }
 .gs-kbrow .gs-key.wide { flex: 1.6; font-size: 10.5px; }
 .gs-kbrow .gs-key.space { flex: 3; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
 .gs-kbrow .gs-key.go { flex: 2; }
+#screen-status { position: fixed; left: 14px; bottom: 14px; z-index: 9999; display: none; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .08em; padding: 8px 12px; background: var(--ink); color: var(--manila); opacity: .85; max-width: calc(100vw - 28px); }
+body.screen-mode:not(.screen-live) #screen-status, body.screen-mode.aud-pointer #screen-status { display: block; }
+body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; text-align: center; padding: 0 20px; line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -2329,6 +2332,7 @@ function saveEpisodes(eps) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(eps)); } catch (e) { alert('Failed to save: ' + e.message); }
 }
 function getEpisode(id) {
+  if (window.NC_REMOTE_EP && window.NC_REMOTE_EP.id === id) return window.NC_REMOTE_EP;   // sent by the presenter to a remote screen
   if (id === 'demo') return DEMO_EPISODE;
   return loadEpisodes().find(e => e.id === id);
 }
@@ -2370,7 +2374,8 @@ function migrateEpisode(ep) {
 //   'audience'  → opened via window.open() with #audience hash; receives state, displays slides only
 //   'presenter' → original window when audience window is connected
 //   'solo'      → original window with no audience window connected (default)
-const isAudienceWindow = window.location.hash.startsWith('#audience');
+// ?screen=CODE → the audience view on another device, fed through the online room (see REMOTE SCREENS)
+const isAudienceWindow = window.location.hash.startsWith('#audience') || new URLSearchParams(location.search).has('screen');
 let role = isAudienceWindow ? 'audience' : 'solo';
 let audienceGotState = false;
 // Phones open the same page as  ?join=ABCD  and get a tiny player UI instead of the deck.
@@ -2611,6 +2616,7 @@ function buildPickerSlide() {
       <div class="picker-actions">
         <button class="btn" data-act="studio">Studio</button>
         <button class="btn" data-act="presenter">Open Audience Window</button>
+        <button class="btn" data-act="screen-remote">📺 Show on another device</button>
         <button class="btn" data-act="import">Import JSON</button>
         <button class="btn" data-act="cloud">☁ Cloud Sync</button>
       </div>
@@ -3223,6 +3229,8 @@ function attachPickerHandlers() {
   });
   const presBtn = slide.querySelector('[data-act="presenter"]');
   if (presBtn) presBtn.addEventListener('click', e => { e.stopPropagation(); openAudienceWindow(); });
+  const remBtn = slide.querySelector('[data-act="screen-remote"]');
+  if (remBtn) remBtn.addEventListener('click', e => { e.stopPropagation(); ncOpenScreenModal(); });
   const cloudBtn = slide.querySelector('[data-act="cloud"]');
   if (cloudBtn) cloudBtn.addEventListener('click', e => { e.stopPropagation(); showCloudModal(); });
 }
@@ -3737,6 +3745,7 @@ function postSyncMessage(msg) {
   if (bc) {
     try { bc.postMessage(msg); } catch (e) {}
   }
+  try { if (typeof olScreenRelay === 'function') olScreenRelay(msg); } catch (e) {}
 }
 
 function initBroadcast() {
@@ -3795,7 +3804,7 @@ function openAudienceWindow() {
 // Watch for the audience window being closed; revert to solo mode if so
 setInterval(() => {
   if (typeof ncPromoteScreen === 'function') ncPromoteScreen();
-  if (role === 'presenter' && (!audienceWindow || audienceWindow.closed)) {
+  if (role === 'presenter' && (!audienceWindow || audienceWindow.closed) && !(typeof olScreenCount === 'function' && olScreenCount())) {
     role = 'solo';
     audienceWindow = null;
     document.body.classList.remove('presenter-mode');
@@ -5670,7 +5679,7 @@ function olOpenPeer(code, attempt) {
 function olStop(wipe) {
   olBroadcast({ t: 'ended' });
   try { if (ONLINE.peer) ONLINE.peer.destroy(); } catch (e) {}
-  ONLINE.peer = null; ONLINE.status = 'off'; ONLINE.conns.clear(); ONLINE.view = null; ONLINE.sig = ''; ONLINE.cur = null;
+  ONLINE.peer = null; ONLINE.status = 'off'; ONLINE.conns.clear(); if (ONLINE.screens) ONLINE.screens.clear(); ONLINE.view = null; ONLINE.sig = ''; ONLINE.cur = null;
   if (wipe) { try { localStorage.removeItem(OL_ROOM_KEY); } catch (e) {} ONLINE.players = {}; ONLINE.order = []; ONLINE.seq = 0; ONLINE.code = null; }
   olChanged(true);
 }
@@ -5679,6 +5688,7 @@ function olStop(wipe) {
 function olWire(conn) {
   conn.on('data', m => { try { olOnMsg(conn, m); } catch (e) { console.error('online msg', e); } });
   conn.on('close', () => {
+    if (conn.isScreen) { if (ONLINE.screens) ONLINE.screens.delete(conn); olChanged(true); return; }
     const p = ONLINE.players[conn.plId];
     if (p && ONLINE.conns.get(p.id) === conn) { ONLINE.conns.delete(p.id); p.connected = false; olSave(); olChanged(true); }
   });
@@ -5687,6 +5697,7 @@ function olWire(conn) {
 function olOnMsg(conn, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'join') return olOnJoin(conn, m);
+  if (m.t === 'screen') return olOnScreen(conn);
   const p = ONLINE.players[conn.plId];
   if (!p) return;
   if (m.t === 'ans') olOnAnswer(p, m);
@@ -6011,6 +6022,7 @@ function olRenderModal() {
   const body = document.getElementById('online-modal-body'); if (!body) return;
   const on = ONLINE.status !== 'off', saved = !on ? olLoad() : null, cur = ONLINE.cur, ps = olPlayers();
   const base = olBase(), url = olJoinUrl();
+  if (ONLINE.modalMode === 'screens') { body.innerHTML = olScreensModalHtml(); return; }
   let h = '';
   if (ONLINE.err) h += `<div class="ol-warn">${escHtml(ONLINE.err)}</div>`;
   if (!on) {
@@ -6060,8 +6072,12 @@ function olRenderModalSafe() {
   if (a && a.closest && a.closest('#online-modal-body') && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'checkbox') return;
   olRenderModal();
 }
-function olOpenModal() { ONLINE.modal = true; document.getElementById('online-overlay').classList.add('on'); olRenderModal(); }
-function olCloseModal() { ONLINE.modal = false; document.getElementById('online-overlay').classList.remove('on'); }
+function olOpenModal(mode) {
+  ONLINE.modal = true; ONLINE.modalMode = mode === 'screens' ? 'screens' : 'online';
+  const t = document.querySelector('#online-modal-title span'); if (t) t.textContent = ONLINE.modalMode === 'screens' ? 'Show on another device' : 'Online play';
+  document.getElementById('online-overlay').classList.add('on'); olRenderModal();
+}
+function olCloseModal() { ONLINE.modal = false; ONLINE.modalMode = 'online'; document.getElementById('online-overlay').classList.remove('on'); }
 
 // One place that refreshes every host-side surface. notify=true also pings the audience window.
 function olChanged(notify) {
@@ -6101,6 +6117,7 @@ function olInit() {
     else if (a === 'stop') { if (confirm('Close the room and forget all players and scores?')) olStop(true); }
     else if (a === 'view-join') olSetView('join');
     else if (a === 'view-board') olSetView('board');
+    else if (a === 'copyscreen') { const u = olScreenUrl(); if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }).catch(() => {}); }
     else if (a === 'copy') { const u = olJoinUrl(); if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }).catch(() => {}); }
     else if (a === 'kick') {
       const p = ONLINE.players[pid]; if (!p) return;
@@ -6395,20 +6412,21 @@ function ncPromoteScreen() {
 }
 function ncRenderScreens() {
   const el = document.getElementById('pside-screens'); if (!el) return;
-  const n = ncOpenScreens().length;
-  if (el.dataset.n === String(n)) return;   // only redraw when the count changes
-  el.dataset.n = String(n);
-  el.innerHTML = `<div class="po-line">${n} audience screen${n === 1 ? '' : 's'} open</div>
-    <div class="ps-btns"><button class="ps-btn" data-ps="screen">＋ Add a screen</button></div>
-    <div class="gs-note" style="margin:6px 0 0">Drag the new window to another display, then click it and press its “Full screen” button.</div>`;
+  const n = ncOpenScreens().length, r = typeof olScreenCount === 'function' ? olScreenCount() : 0, sig = n + '/' + r;
+  if (el.dataset.n === sig) return;   // only redraw when the counts change
+  el.dataset.n = sig;
+  el.innerHTML = `<div class="po-line">${n} on this computer${r ? ` · ${r} on other devices` : ''}</div>
+    <div class="ps-btns"><button class="ps-btn" data-ps="screen">＋ This computer</button><button class="ps-btn" data-ps="remote">📺 Other device</button></div>
+    <div class="gs-note" style="margin:6px 0 0">“This computer” opens a window to drag onto another display. “Other device” gives a link/QR for a phone, tablet, TV or laptop.</div>`;
 }
 function ncInitScreens() {
   const el = document.getElementById('pside-screens');
-  if (el) el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-ps="screen"]')) ncAddScreen(); });
+  if (el) el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-ps="screen"]')) ncAddScreen(); else if (e.target.closest('[data-ps="remote"]')) ncOpenScreenModal(); });
   setInterval(() => { ncPromoteScreen(); ncRenderScreens(); }, 1000);
   ncRenderScreens();
   // Audience windows: a Full screen button that appears when the mouse moves (or the screen is touched).
-  if (role === 'audience') {
+  const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (role === 'audience' && canFs) {
     const b = document.createElement('button'); b.id = 'aud-fs'; b.textContent = '⛶ Full screen';
     b.addEventListener('click', e => { e.stopPropagation(); const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); });
     document.body.appendChild(b);
@@ -6417,6 +6435,130 @@ function ncInitScreens() {
     ['mousemove', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
     const fs = () => document.body.classList.toggle('aud-fs', !!(document.fullscreenElement || document.webkitFullscreenElement));
     document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
+  }
+}
+
+// ╔════════════════════════════════════════════════╗
+// ║ REMOTE SCREENS — the audience view on ANY        ║
+// ║ device/browser (iPhone, iPad, smart TV, another  ║
+// ║ laptop) through the online room's connection.    ║
+// ║ The host sends the episode + every state change. ║
+// ╚════════════════════════════════════════════════╝
+const IS_SCREEN = new URLSearchParams(location.search).has('screen');
+const olScreenUrl = () => { const b = olBase(); return b && ONLINE.code ? b + (b.includes('?') ? '&' : '?') + 'screen=' + ONLINE.code : ''; };
+function olScreenCount() { return ONLINE.screens ? ONLINE.screens.size : 0; }
+
+// ---------- host side ----------
+function olOnScreen(conn) {
+  if (!ONLINE.screens) ONLINE.screens = new Set();
+  conn.isScreen = true; ONLINE.screens.add(conn);
+  // Same as a local audience window saying hello: this computer becomes the presenter console.
+  if (role === 'solo') {
+    role = 'presenter'; document.body.classList.add('presenter-mode'); updatePresenterSurface();
+  }
+  broadcastState();          // relays the episode + current state to the new screen
+  olChanged(true);
+}
+// Every sync message the presenter sends to local audience windows also goes to remote screens.
+function olScreenRelay(msg) {
+  if (role === 'audience' || !olScreenCount() || !msg || (msg.type !== 'state' && msg.type !== 'online')) return;
+  ONLINE.screens.forEach(conn => {
+    if (!conn.open) return;
+    try {
+      if (msg.type === 'state' && msg.payload && msg.payload.episodeId && currentEpisode) olSendEpisode(conn);
+      conn.send({ t: 'sync', m: msg });
+    } catch (e) {}
+  });
+}
+// The screen's browser doesn't have the episode, so send it (in chunks: data channels cap message size).
+function olSendEpisode(conn) {
+  if (ONLINE.epObj !== currentEpisode) { ONLINE.epObj = currentEpisode; ONLINE.epStr = JSON.stringify(currentEpisode); ONLINE.epVer = (ONLINE.epVer || 0) + 1; }
+  if (conn.epVer === ONLINE.epVer) return;
+  const s = ONLINE.epStr, size = 12000, n = Math.max(1, Math.ceil(s.length / size));
+  for (let i = 0; i < n; i++) conn.send({ t: 'ep', v: ONLINE.epVer, i, n, s: s.slice(i * size, (i + 1) * size) });
+  conn.epVer = ONLINE.epVer;
+}
+function ncOpenScreenModal() { olOpenModal('screens'); }
+function olScreensModalHtml() {
+  const on = ONLINE.status !== 'off', url = olScreenUrl(), n = olScreenCount();
+  let h = `<p>Show the audience view on <b>any device with a browser</b> — an iPhone or iPad (then AirPlay it to a TV), a smart TV, or another laptop. It follows your slides over the internet.</p>`;
+  if (ONLINE.err) h += `<div class="ol-warn">${escHtml(ONLINE.err)}</div>`;
+  if (!on) {
+    if (location.protocol === 'file:' && !olBase()) h += `<div class="ol-warn">You opened this as a local file, so other devices can't reach it. Open the published site instead.</div>`;
+    h += `<div class="ol-btns"><button class="ol-btn primary" data-ol="start">Get a screen link</button></div><p class="ol-note">This opens an online room. The audience can't join it unless you show them the join QR code.</p>`;
+    return h;
+  }
+  h += `<div class="ol-row"><div class="ol-qr">${url ? olQr(url) : ''}</div><div class="ol-info">
+      <div class="ol-h">Scan with the screen device's camera, or open:</div>
+      <div class="ol-url">${url ? escHtml(url) : 'Set the site address in Online play to get a link.'}</div>
+      <div class="ol-btns"><button class="ol-btn" data-ol="copyscreen">Copy link</button></div>
+      <div class="ol-h" style="margin-top:10px">${n} screen${n === 1 ? '' : 's'} connected</div>
+    </div></div>
+    <p class="ol-note">On a computer or Android device, tap the screen once and press <b>Full screen</b>. On an iPhone, turn it sideways — and use Screen Mirroring (AirPlay) to put it on a TV.</p>`;
+  return h;
+}
+
+// ---------- screen side (the device showing the slides) ----------
+const SC = { code: '', peer: null, conn: null, tries: 0, t: null, parts: {}, last: null, live: false, lock: null };
+function scStatus(msg) {
+  let el = document.getElementById('screen-status');
+  if (!el) { el = document.createElement('div'); el.id = 'screen-status'; document.body.appendChild(el); }
+  el.textContent = msg; document.body.classList.toggle('screen-live', SC.live);
+  const w = document.querySelector('#audience-waiting > div:last-child');
+  if (w && !SC.live) w.innerHTML = '<span class="audience-waiting-pulse"></span>' + escHtml(msg);
+  else if (w) w.innerHTML = '<span class="audience-waiting-pulse"></span>Waiting for presenter…';
+}
+function startScreen() {
+  document.body.classList.add('screen-mode');
+  SC.code = (new URLSearchParams(location.search).get('screen') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  if (!SC.code) { scStatus('This link is missing its room code.'); return; }
+  scStatus('Connecting to room ' + SC.code + '…');
+  scConnect();
+  const wake = () => { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(l => { SC.lock = l; }).catch(() => {}); } catch (e) {} };
+  wake(); document.addEventListener('visibilitychange', wake);   // keep the screen from sleeping mid-show
+}
+function scConnect() {
+  clearTimeout(SC.t);
+  plLibs(() => {
+    if (SC.peer && !SC.peer.destroyed && SC.peer.open) return scDial();
+    try { if (SC.peer) SC.peer.destroy(); } catch (e) {}
+    let peer; try { peer = new Peer(olPeerOpts()); } catch (e) { scStatus('This browser can’t connect (' + e.message + ').'); return; }
+    SC.peer = peer;
+    peer.on('open', scDial);
+    peer.on('error', e => {
+      if (e && e.type === 'peer-unavailable') scStatus('Room ' + SC.code + ' isn’t open. Start it on the presenter computer — retrying…');
+      else scStatus('Connection problem — retrying…');
+      SC.live = false; scRetry();
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  });
+}
+function scDial() {
+  try { if (SC.conn) SC.conn.close(); } catch (e) {}
+  const conn = SC.peer.connect('nonc-' + SC.code, { reliable: true, serialization: 'json' });
+  SC.conn = conn;
+  conn.on('open', () => { SC.tries = 0; SC.live = true; conn.send({ t: 'screen' }); scStatus('Screen · room ' + SC.code); });
+  conn.on('data', m => { try { scOnMsg(m); } catch (e) { console.error('screen msg', e); } });
+  conn.on('close', () => { if (SC.conn !== conn) return; SC.live = false; scStatus('Lost the presenter — reconnecting…'); scRetry(); });
+  conn.on('error', () => {});
+}
+function scRetry() {
+  clearTimeout(SC.t);
+  SC.t = setTimeout(() => { if (SC.peer && SC.peer.open && !SC.peer.destroyed) scDial(); else scConnect(); }, Math.min(8000, 1000 * (++SC.tries)));
+}
+function scOnMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'ep') {
+    const p = SC.parts[m.v] || (SC.parts[m.v] = { n: m.n, got: 0, s: [] });
+    if (p.s[m.i] == null) { p.s[m.i] = m.s; p.got++; }
+    if (p.got === p.n) {
+      window.NC_REMOTE_EP = JSON.parse(p.s.join('')); SC.parts = {};
+      currentEpisode = null;                       // rebuild the deck from the new copy
+      if (SC.last) handleSyncMessage(SC.last);
+    }
+  } else if (m.t === 'sync' && m.m) {
+    if (m.m.type === 'state') SC.last = m.m;
+    handleSyncMessage(m.m);
   }
 }
 
@@ -6650,6 +6792,7 @@ function plInput(e) {
 if (IS_PLAYER) { startPlayer(); }
 else { showPicker(); olInit(); gsInit(); }
 try { ncInitScreens(); } catch (e) { console.error('screens', e); }
+if (IS_SCREEN) startScreen();
 </script>
 </body>
 </html>
