@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Lora:ital,wght@0,500;0,700;1,500;1,700&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';document.head.appendChild(s)"></script>
 <style>
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -1700,6 +1702,196 @@ body.audience-mode.audience-waiting #audience-waiting { display: flex; }
   body.presenter-mode.in-play #presenter-side { grid-column: 1; grid-row: 3; border-left: none; border-top: 1px solid var(--border); }
 }
 </style>
+<style id="online-css">
+/* ═══════════ ONLINE PLAY: host + big-screen + phone ═══════════ */
+
+/* Floating launcher (host window only) */
+#online-fab {
+  position: fixed; left: 14px; bottom: 14px; z-index: 7000;
+  font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  background: var(--surface); color: var(--ink);
+  border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  padding: 7px 12px; cursor: pointer; opacity: 0.45;
+  transition: opacity 0.15s;
+}
+#online-fab:hover, #online-fab.live { opacity: 1; }
+#online-fab .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gray-muted); margin-right: 7px; }
+#online-fab.live .dot { background: #2e9b57; }
+body.audience-mode #online-fab, body.player-mode #online-fab, body.presenter-mode.in-play #online-fab { display: none; }
+
+/* Host control panel */
+#online-overlay {
+  position: fixed; inset: 0; z-index: 9100; display: none;
+  background: rgba(0,0,0,0.55); align-items: center; justify-content: center;
+  user-select: text;
+}
+#online-overlay.on { display: flex; }
+#online-modal {
+  background: var(--surface); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink);
+  width: min(720px, 94vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+  text-align: left;
+}
+#online-modal-title {
+  background: var(--ink); color: var(--manila); font-family: var(--mono); font-size: 13px;
+  letter-spacing: 0.18em; text-transform: uppercase; padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+#online-modal-title button { background: none; border: 0; color: var(--manila); font: inherit; cursor: pointer; font-size: 16px; }
+#online-modal-body { padding: 18px; overflow-y: auto; font-family: var(--mono); font-size: 13px; display: flex; flex-direction: column; gap: 16px; }
+#online-modal-body p { line-height: 1.5; }
+.ol-row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.ol-qr { width: 190px; height: 190px; background: #fff; border: 2px solid var(--ink); padding: 6px; flex-shrink: 0; }
+.ol-qr svg { width: 100%; height: 100%; display: block; }
+.ol-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+.ol-code { font-family: var(--mono); font-weight: 700; font-size: 44px; letter-spacing: 0.22em; line-height: 1; color: var(--brick); }
+.ol-url { word-break: break-all; font-size: 12px; padding: 6px 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.ol-h { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+.ol-btn {
+  font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.05em;
+  padding: 8px 12px; background: var(--surface); color: var(--ink);
+  border: 2px solid var(--ink); cursor: pointer;
+}
+.ol-btn:hover { background: var(--surface-2); }
+.ol-btn.primary { background: var(--ink); color: var(--manila); }
+.ol-btn.primary:hover { background: var(--ink-soft); }
+.ol-btn.danger { color: var(--brick); border-color: var(--brick); }
+.ol-btn.on { background: var(--brick); color: #fff; border-color: var(--brick); }
+.ol-btn.sm { padding: 3px 8px; font-size: 11px; }
+.ol-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ol-input { font-family: var(--mono); font-size: 12px; padding: 7px 8px; border: 2px solid var(--ink); background: var(--input-bg); color: var(--ink); width: 100%; }
+.ol-table { width: 100%; border-collapse: collapse; }
+.ol-table td, .ol-table th { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; font-size: 12px; }
+.ol-table th { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.ol-table td.num { text-align: right; font-weight: 700; }
+.ol-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e9b57; margin-right: 6px; }
+.ol-live.off { background: var(--gray-muted); }
+.ol-prog { height: 8px; background: var(--surface-3); border: 1px solid var(--ink); margin: 6px 0; }
+.ol-prog > i { display: block; height: 100%; background: var(--brick); }
+.ol-ans { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px dotted var(--border); }
+.ol-ans b { min-width: 90px; }
+.ol-ans span { flex: 1; word-break: break-word; }
+.ol-note { color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+.ol-warn { background: #fbe9c8; border: 1px solid #c69026; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+
+/* Presenter side panel */
+#pside-online .po-line { font-family: var(--mono); font-size: 12px; margin-bottom: 4px; }
+#pside-online .po-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; padding: 2px 0; }
+
+/* Big-screen join / leaderboard overlay (solo + audience windows) */
+#join-overlay {
+  position: fixed; inset: 0; z-index: 8000; display: none;
+  background: var(--manila); color: var(--ink);
+  align-items: center; justify-content: center; text-align: center;
+  padding: 4vmin;
+}
+#join-overlay.on { display: flex; }
+#join-overlay::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(to right, rgba(21,26,29,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(21,26,29,0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.jo-wrap { position: relative; display: flex; gap: 6vmin; align-items: center; justify-content: center; width: 100%; max-width: 1400px; }
+.jo-qr { width: 46vmin; height: 46vmin; background: #fff; border: 0.8vmin solid var(--ink); box-shadow: 1.2vmin 1.2vmin 0 var(--ink); padding: 2vmin; flex-shrink: 0; }
+.jo-qr svg { width: 100%; height: 100%; display: block; }
+.jo-side { display: flex; flex-direction: column; gap: 2vmin; align-items: flex-start; text-align: left; min-width: 0; flex: 1; }
+.jo-kicker { font-family: var(--mono); font-size: 2.2vmin; letter-spacing: 0.3em; text-transform: uppercase; color: var(--steel); }
+.jo-title { font-family: var(--display); font-weight: 900; font-size: 7.5vmin; line-height: 1; }
+.jo-title em { color: var(--brick); font-style: italic; }
+.jo-code { font-family: var(--mono); font-weight: 700; font-size: 11vmin; letter-spacing: 0.2em; color: var(--brick); line-height: 1; }
+.jo-url { font-family: var(--mono); font-size: 2.4vmin; word-break: break-all; opacity: 0.8; }
+.jo-names { display: flex; flex-wrap: wrap; gap: 1vmin; max-height: 26vmin; overflow: hidden; }
+.jo-chip { font-family: var(--mono); font-weight: 600; font-size: 2.4vmin; padding: 0.7vmin 1.6vmin; background: var(--surface); border: 0.35vmin solid var(--ink); animation: joPop 0.35s ease-out both; }
+.jo-chip.off { opacity: 0.4; }
+@keyframes joPop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.jo-count { font-family: var(--mono); font-size: 2.6vmin; }
+.jo-board { position: relative; width: min(900px, 90vw); display: flex; flex-direction: column; gap: 1.6vmin; }
+.jo-board .jo-title { text-align: center; margin-bottom: 1vmin; }
+.jo-row { display: grid; grid-template-columns: 7vmin 1fr auto; align-items: center; gap: 2vmin; padding: 1.6vmin 2.4vmin; background: var(--surface); border: 0.4vmin solid var(--ink); }
+.jo-row:first-of-type { background: #fff6d6; box-shadow: 0.8vmin 0.8vmin 0 var(--ink); }
+.jo-rank { font-family: var(--mono); font-weight: 700; font-size: 4vmin; color: var(--brick); }
+.jo-name { font-family: var(--display); font-weight: 800; font-size: 4.4vmin; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jo-score { font-family: var(--mono); font-weight: 700; font-size: 4.4vmin; }
+@media (max-aspect-ratio: 1/1) { .jo-wrap { flex-direction: column; } .jo-side { align-items: center; text-align: center; } .jo-qr { width: 56vmin; height: 56vmin; } }
+
+/* ═══════════ PHONE (player) VIEW ═══════════ */
+#player-view { display: none; }
+body.player-mode > *:not(#player-view) { display: none !important; }
+body.player-mode::before { display: none; }
+html:has(body.player-mode), body.player-mode { overflow: auto; height: auto; min-height: 100%; text-align: left; }
+body.player-mode #player-view {
+  display: block; position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: var(--manila); color: var(--ink);
+  -webkit-user-select: auto; user-select: auto;
+}
+body.player-mode #player-view * { -webkit-user-select: auto; user-select: auto; }
+.pl-wrap { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 0 16px 28px; }
+.pl-head {
+  position: sticky; top: 0; z-index: 5; margin: 0 -16px 16px; padding: 10px 16px;
+  background: var(--ink); color: var(--manila);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em;
+}
+.pl-head .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.pl-head .sc b { font-size: 16px; }
+.pl-brand { font-family: var(--display); font-weight: 900; font-size: 34px; line-height: 0.95; margin: 22px 0 6px; }
+.pl-brand span { color: var(--brick); }
+.pl-kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--steel); margin-bottom: 8px; }
+.pl-q { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.2; margin: 6px 0 16px; }
+.pl-sub { font-family: var(--serif); font-style: italic; color: var(--ink-soft); margin: 0 0 14px; line-height: 1.4; }
+.pl-card { background: var(--surface); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 16px; margin-bottom: 14px; }
+.pl-input {
+  width: 100%; font-family: var(--mono); font-size: 18px; padding: 14px 12px;
+  border: 3px solid var(--ink); background: var(--input-bg); color: var(--ink); border-radius: 0; margin-bottom: 10px;
+}
+textarea.pl-input { min-height: 140px; resize: vertical; font-size: 16px; }
+.pl-btn {
+  display: block; width: 100%; font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 16px 14px; background: var(--ink); color: var(--manila);
+  border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--brick); cursor: pointer; border-radius: 0;
+}
+.pl-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--brick); }
+.pl-btn:disabled { opacity: 0.4; box-shadow: none; }
+.pl-btn.ghost { background: var(--surface); color: var(--ink); box-shadow: none; margin-top: 8px; }
+.pl-opts { display: flex; flex-direction: column; gap: 10px; }
+.pl-opt {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  font-family: var(--serif); font-weight: 700; font-size: 19px; line-height: 1.2;
+  padding: 14px; background: var(--surface); color: var(--ink);
+  border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; border-radius: 0;
+}
+.pl-opt b { font-family: var(--mono); font-size: 16px; background: var(--ink); color: var(--manila); min-width: 30px; height: 30px; display: grid; place-items: center; flex-shrink: 0; }
+.pl-opt.sel { background: var(--brick); color: #fff; border-color: var(--brick-deep); box-shadow: 3px 3px 0 var(--brick-deep); }
+.pl-opt.sel b { background: #fff; color: var(--brick); }
+.pl-opt:disabled { opacity: 0.55; }
+.pl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pl-pair .pl-opt { justify-content: center; text-align: center; font-size: 22px; padding: 26px 8px; text-transform: uppercase; }
+.pl-big { font-family: var(--mono); font-weight: 700; font-size: 54px; color: var(--brick); line-height: 1; margin: 4px 0 10px; }
+.pl-row { display: grid; grid-template-columns: 1fr 86px; gap: 10px; align-items: center; margin-bottom: 12px; }
+.pl-row label { font-family: var(--mono); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.2; }
+.pl-row .pl-input { margin: 0; padding: 10px 8px; font-size: 17px; text-align: center; }
+.pl-range { width: 100%; accent-color: var(--brick); margin: 4px 0 14px; height: 32px; }
+.pl-rank-item { display: flex; align-items: center; gap: 12px; }
+.pl-rank-item b { background: var(--surface-3); color: var(--ink); }
+.pl-rank-item.sel b { background: #fff; color: var(--brick); }
+.pl-ok { font-family: var(--mono); font-size: 13px; font-weight: 700; color: #1d6f3f; margin: 10px 0 0; text-align: center; letter-spacing: 0.05em; text-transform: uppercase; }
+.pl-center { text-align: center; padding: 34px 6px; }
+.pl-pulse { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--brick); margin-right: 10px; animation: plPulse 1.3s ease-in-out infinite; }
+@keyframes plPulse { 0%,100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+.pl-result { text-align: center; padding: 22px 14px; }
+.pl-result .big { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: 1.05; margin-bottom: 8px; }
+.pl-result.good { background: #dff3e5; } .pl-result.good .big { color: #1d6f3f; }
+.pl-result.bad { background: #f6dedd; } .pl-result.bad .big { color: var(--brick); }
+.pl-result .pts { font-family: var(--mono); font-weight: 700; font-size: 30px; margin: 4px 0 10px; }
+.pl-result .ans { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.pl-err { color: var(--brick); font-family: var(--mono); font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.pl-brd { width: 100%; border-collapse: collapse; font-family: var(--mono); }
+.pl-brd td { padding: 9px 6px; border-bottom: 1px solid var(--border); font-size: 15px; }
+.pl-brd td:first-child { width: 36px; color: var(--brick); font-weight: 700; }
+.pl-brd td:last-child { text-align: right; font-weight: 700; }
+.pl-brd tr.me td { background: #fff6d6; }
+.pl-partial{margin-top:14px;padding:12px 14px;border:2px dashed var(--ink);font-family:var(--mono);font-size:15px;font-weight:600;line-height:1.45;background:var(--surface)}
+.pl-partial .pl-kicker{margin-bottom:4px}
+</style>
 </head>
 <body>
 
@@ -1740,6 +1932,7 @@ body.audience-mode.audience-waiting #audience-waiting { display: flex; }
     <button class="pbar-btn primary" id="pbar-advance">Reveal</button>
     <button class="pbar-btn" id="pbar-next">Next →</button>
     <button class="pbar-btn" id="pbar-scores">Show Scores</button>
+    <button class="pbar-btn" id="pbar-online">📱 Online play</button>
     <button class="pbar-btn ghost" id="pbar-end">End Presenter</button>
   </div>
   <div id="presenter-main">
@@ -1762,6 +1955,10 @@ body.audience-mode.audience-waiting #audience-waiting { display: flex; }
       <div id="pside-scoreboard"></div>
     </div>
     <div class="pside-section">
+      <div class="pside-h">Online players</div>
+      <div id="pside-online"></div>
+    </div>
+    <div class="pside-section">
       <div class="pside-h">Slide Info</div>
       <div class="pside-meta" id="pside-meta"></div>
     </div>
@@ -1771,6 +1968,21 @@ body.audience-mode.audience-waiting #audience-waiting { display: flex; }
     </div>
   </div>
 </div>
+
+<!-- ═══ Online play: big-screen join/leaderboard overlay ═══ -->
+<div id="join-overlay"></div>
+
+<!-- ═══ Online play: host launcher + control panel ═══ -->
+<button id="online-fab" type="button" title="Let the audience join from their phones (J = join screen, L = leaderboard)"><span class="dot"></span><span id="online-fab-label">Online play</span></button>
+<div id="online-overlay">
+  <div id="online-modal" role="dialog" aria-label="Online play">
+    <div id="online-modal-title"><span>Online play</span><button type="button" id="online-close" aria-label="Close">✕</button></div>
+    <div id="online-modal-body"></div>
+  </div>
+</div>
+
+<!-- ═══ Online play: the phone view (opened via ?join=CODE) ═══ -->
+<div id="player-view"></div>
 
 <input type="file" id="import-file" accept="application/json" style="display:none">
 
@@ -2091,6 +2303,8 @@ function migrateEpisode(ep) {
 const isAudienceWindow = window.location.hash.startsWith('#audience');
 let role = isAudienceWindow ? 'audience' : 'solo';
 let audienceGotState = false;
+// Phones open the same page as  ?join=ABCD  and get a tiny player UI instead of the deck.
+const IS_PLAYER = new URLSearchParams(location.search).has('join');
 
 // State that drives what's on screen. Single source of truth.
 let currentEpisode = null;
@@ -3477,8 +3691,10 @@ function broadcastState() {
       revealed: state.revealed,
       showScoresInjected: state.showScoresInjected,
       showScoresAfter: state.showScoresAfter,
+      online: (typeof olPublic === 'function') ? olPublic() : null,
     }
   });
+  try { if (typeof olHook === 'function') olHook(); } catch (e) { console.error('online hook', e); }
 }
 
 function openAudienceWindow() {
@@ -3520,9 +3736,11 @@ setInterval(() => {
 function handleSyncMessage(msg) {
   if (!msg || !msg.type) return;
   if (role === 'audience') {
+    if (msg.type === 'online') { try { olRenderBig(msg.payload); } catch (e) {} return; }
     if (msg.type === 'state') {
       audienceGotState = true;
       applyAudienceState(msg.payload);
+      try { olRenderBig(msg.payload.online || null); } catch (e) {}
       // Stay in waiting state until the presenter actually starts a game (phase = play)
       if (msg.payload && msg.payload.phase === 'play') {
         document.body.classList.remove('audience-waiting');
@@ -5252,9 +5470,816 @@ function attachTypeListeners(q) {
 }
 
 // ╔════════════════════════════════════════════════╗
+// ║ ONLINE PLAY — audience joins from their phones ║
+// ║ (QR code → PeerJS/WebRTC, no server of our own)║
+// ╚════════════════════════════════════════════════╝
+// The host window (solo/presenter) opens a PeerJS room "nonc-ABCD". Phones open
+//   <this page>?join=ABCD
+// and talk to the host directly over a WebRTC data channel. The host is the single source of
+// truth: it sends phones a *sanitised* question (never the answer key) and scores on reveal.
+// NOTE: no credentials of any kind are stored or sent here. (The GitHub token lives only in
+// localStorage under nonCensus.github.token and is never touched by this feature.)
+const OL_ROOM_KEY   = 'nonCensus.online.room';
+const OL_BASE_KEY   = 'nonCensus.online.baseUrl';
+const OL_PLAYER_KEY = 'nonCensus.online.player';
+const OL_MAX_PLAYERS = 60;
+const OL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+// Points. Tweak here.
+// STANDARD SCORING: every question is worth up to OSCORE.max points; the type only decides
+// how much of it a player earns. Closeness ladder = [max distance in points, points].
+const OSCORE = {
+  max: 100,
+  close: [[0, 100], [2, 80], [5, 60], [10, 40], [20, 20]],
+};
+// Split max across n parts so the parts always add up to exactly max.
+const olShare = (i, n) => n > 0 ? Math.floor(OSCORE.max * (i + 1) / n) - Math.floor(OSCORE.max * i / n) : 0;
+
+const ONLINE = {
+  peer: null, code: null, status: 'off',  // off | connecting | open | reconnecting
+  err: '', conns: new Map(), players: {}, order: [], seq: 0,
+  view: null,        // null | 'join' | 'board'  (what the big screen shows)
+  locked: false,     // refuse brand-new players
+  cur: null, sig: '', modal: false, notifyT: null,
+};
+let olAudInfo = null, olBigSig = '', olSeen = new Set();
+
+// ---------- tiny helpers ----------
+const olPlain = t => String(t == null ? '' : t).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const olNorm = t => olPlain(t).toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim().replace(/s$/, '');
+const olFmt = n => (Math.round(n * 100) / 100).toString();
+const olTier = (d, tiers) => { for (const [m, p] of tiers) if (d <= m) return p; return 0; };
+const olGenCode = () => Array.from({ length: 4 }, () => OL_ALPHABET[Math.floor(Math.random() * OL_ALPHABET.length)]).join('');
+const olName = n => String(n == null ? '' : n).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+function olSeeded(arr, seed) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; };
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (a.length > 1 && a.every((v, i) => v === arr[i])) a.push(a.shift());   // never hand out the answer order
+  return a;
+}
+
+// ---------- persistence (scores survive a refresh of the host page) ----------
+function olLoad() { try { return JSON.parse(localStorage.getItem(OL_ROOM_KEY)); } catch (e) { return null; } }
+function olSave() {
+  try {
+    localStorage.setItem(OL_ROOM_KEY, JSON.stringify({ code: ONLINE.code, seq: ONLINE.seq, locked: ONLINE.locked, order: ONLINE.order, players: ONLINE.players }));
+  } catch (e) {}
+}
+function olBase() {
+  let b = '';
+  try { b = localStorage.getItem(OL_BASE_KEY) || ''; } catch (e) {}
+  if (!b && location.protocol !== 'file:') b = location.origin + location.pathname;
+  return b;
+}
+const olJoinUrl = () => { const b = olBase(); return b && ONLINE.code ? b + (b.includes('?') ? '&' : '?') + 'join=' + ONLINE.code : ''; };
+function olQr(text) {
+  try {
+    if (!window.qrcode || !text) return '';
+    const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
+    return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch (e) { return ''; }
+}
+
+// ---------- roster ----------
+const olPlayers = () => ONLINE.order.map(id => ONLINE.players[id]).filter(Boolean);
+const olBoard = () => olPlayers().slice().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+const olRankOf = p => 1 + olPlayers().filter(x => x.score > p.score).length;
+function olUniqueName(name, selfId) {
+  const base = olName(name) || 'Player'; let n = base, i = 2;
+  const taken = x => olPlayers().some(p => p.id !== selfId && p.name.toLowerCase() === x.toLowerCase());
+  while (taken(n)) n = base.slice(0, 13) + ' ' + (i++);
+  return n;
+}
+function olSend(p, msg) { const c = p && ONLINE.conns.get(p.id); if (c && c.open) { try { c.send(msg); } catch (e) {} } }
+function olBroadcast(msg) { olPlayers().forEach(p => olSend(p, msg)); }
+
+// ---------- room lifecycle ----------
+function olPeerOpts() { return Object.assign({ debug: 0 }, window.NC_PEER_OPTS || {}); }
+function olStart() {
+  if (ONLINE.status !== 'off') return;
+  if (!window.Peer) { ONLINE.err = 'The connection library is still loading (or was blocked). Check your internet connection and try again.'; olChanged(); return; }
+  const saved = olLoad();
+  let code = olGenCode();
+  if (saved && saved.code) {
+    code = saved.code; ONLINE.players = saved.players || {}; ONLINE.order = saved.order || []; ONLINE.seq = saved.seq || 0; ONLINE.locked = !!saved.locked;
+    olPlayers().forEach(p => { p.connected = false; });
+  }
+  ONLINE.status = 'connecting'; ONLINE.err = '';
+  olOpenPeer(code, 0); olChanged();
+}
+function olOpenPeer(code, attempt) {
+  let peer;
+  try { peer = new Peer('nonc-' + code, olPeerOpts()); } catch (e) { ONLINE.status = 'off'; ONLINE.err = 'Could not start: ' + e.message; olChanged(); return; }
+  ONLINE.peer = peer; ONLINE.code = code;
+  peer.on('open', () => { ONLINE.status = 'open'; ONLINE.err = ''; olSave(); olSync(true); olChanged(true); });
+  peer.on('connection', olWire);
+  peer.on('disconnected', () => {
+    if (ONLINE.peer !== peer || peer.destroyed || ONLINE.status === 'off') return;
+    ONLINE.status = 'reconnecting'; olChanged();
+    setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500);
+  });
+  peer.on('error', err => {
+    if (ONLINE.peer !== peer) return;
+    if (err.type === 'unavailable-id') {            // old registration hasn't expired yet — wait, then take a fresh code
+      try { peer.destroy(); } catch (e) {}
+      if (attempt < 2) { ONLINE.status = 'connecting'; setTimeout(() => { if (ONLINE.status === 'connecting') olOpenPeer(code, attempt + 1); }, 3500); }
+      else { ONLINE.players = {}; ONLINE.order = []; olOpenPeer(olGenCode(), 0); }
+      return;
+    }
+    if (err.type === 'browser-incompatible') { ONLINE.err = 'This browser does not support online play.'; ONLINE.status = 'off'; olChanged(); return; }
+    ONLINE.err = 'Connection hiccup (' + err.type + ') — retrying…'; olChanged();
+    if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+      setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 3000);
+    }
+  });
+}
+function olStop(wipe) {
+  olBroadcast({ t: 'ended' });
+  try { if (ONLINE.peer) ONLINE.peer.destroy(); } catch (e) {}
+  ONLINE.peer = null; ONLINE.status = 'off'; ONLINE.conns.clear(); ONLINE.view = null; ONLINE.sig = ''; ONLINE.cur = null;
+  if (wipe) { try { localStorage.removeItem(OL_ROOM_KEY); } catch (e) {} ONLINE.players = {}; ONLINE.order = []; ONLINE.seq = 0; ONLINE.code = null; }
+  olChanged(true);
+}
+
+// ---------- connections ----------
+function olWire(conn) {
+  conn.on('data', m => { try { olOnMsg(conn, m); } catch (e) { console.error('online msg', e); } });
+  conn.on('close', () => {
+    const p = ONLINE.players[conn.plId];
+    if (p && ONLINE.conns.get(p.id) === conn) { ONLINE.conns.delete(p.id); p.connected = false; olSave(); olChanged(true); }
+  });
+  conn.on('error', () => {});
+}
+function olOnMsg(conn, m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'join') return olOnJoin(conn, m);
+  const p = ONLINE.players[conn.plId];
+  if (!p) return;
+  if (m.t === 'ans') olOnAnswer(p, m);
+  else if (m.t === 'hello') olSendStateTo(p);
+}
+function olOnJoin(conn, m) {
+  const rid = String(m.rid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || ('t' + Math.random().toString(36).slice(2, 12));
+  let p = olPlayers().find(x => x.rid === rid);
+  const nm = olName(m.name);
+  if (!p) {
+    if (ONLINE.locked) { try { conn.send({ t: 'denied', msg: 'This game is not accepting new players right now.' }); } catch (e) {} return; }
+    if (ONLINE.order.length >= OL_MAX_PLAYERS) { try { conn.send({ t: 'denied', msg: 'This room is full.' }); } catch (e) {} return; }
+    const id = 'p' + (++ONLINE.seq);
+    p = { id, rid, name: olUniqueName(nm || 'Player', id), score: 0, ans: {}, pts: {}, res: {}, ovr: {}, connected: false };
+    ONLINE.players[id] = p; ONLINE.order.push(id);
+  } else if (nm && nm !== p.name) { p.name = olUniqueName(nm, p.id); }
+  const old = ONLINE.conns.get(p.id);
+  if (old && old !== conn) { try { old.close(); } catch (e) {} }
+  ONLINE.conns.set(p.id, conn); conn.plId = p.id; p.connected = true;
+  olSend(p, { t: 'welcome', id: p.id, name: p.name, score: p.score, rank: olRankOf(p), of: olPlayers().length, code: ONLINE.code });
+  olSendStateTo(p);
+  olSave(); olChanged(true);
+}
+
+// ---------- what the phones see ----------
+function olKind(q) {
+  switch (q && q.type) {
+    case 'two_choice': case 'multiple_choice': return 'choice';
+    case 'over_under': return 'ou';
+    case 'guess_pct': case 'tiebreaker': return 'num';
+    case 'guess_data': return 'text';
+    case 'name_as_many': return 'list';
+    case 'guess_breakdown': return 'multi';
+    case 'ranking': return 'rank';
+    case 'higher_lower': return 'hl';
+  }
+  return null;
+}
+// Everything a phone needs — and nothing it shouldn't (no answer key!).
+function olSpec(q, idx) {
+  const kind = olKind(q);
+  const spec = { kind, qkey: idx != null ? q.id + '#' + idx : q.id, text: olPlain(q.text || '') };
+  if (kind === 'choice') spec.options = (q.options || []).map(o => olPlain(o.text));
+  else if (kind === 'ou') spec.number = q.number;
+  else if (kind === 'num') { spec.pct = q.type === 'guess_pct'; spec.unit = spec.pct ? '%' : (q.unit || ''); spec.label = q.type === 'tiebreaker' ? 'Tiebreaker' : ''; }
+  else if (kind === 'text') spec.text = spec.text.replace(/_{3,}/g, '_____');
+  else if (kind === 'list') { spec.prompt = olPlain(q.prompt || ''); spec.max = 10; }
+  else if (kind === 'multi') spec.rows = (q.options || []).map(o => olPlain(o.label));
+  else if (kind === 'rank') {
+    const items = q.items || [];
+    spec.items = olSeeded(items.map((_, i) => i), 'rank:' + q.id).map(i => ({ i, n: olPlain(items[i].name) }));
+  } else if (kind === 'hl') {
+    const items = q.items || [];
+    spec.idx = idx; spec.of = items.length; spec.name = olPlain(items[idx].answer);
+    spec.baseline = idx === 0 ? q.startPct : items[idx - 1].pct;
+  }
+  return spec;
+}
+// Where are we in the deck, from the phones' point of view?
+function olCurrent() {
+  if (state.phase !== 'play' || !currentEpisode) return { kind: 'idle' };
+  const s = slides[state.current];
+  if (!s) return { kind: 'idle' };
+  if (s.dataset.type === 'scores') return { kind: 'wait', msg: 'Scores are up on the big screen.' };
+  if (!s.classList.contains('q-slide')) return { kind: 'wait' };
+  const q = (currentEpisode.questions || []).find(x => x.id === s.dataset.qid);
+  if (!q || !olKind(q)) return { kind: 'wait' };
+  const k = slideKey(state.current), rv = state.revealed[k];
+  if (q.type === 'higher_lower') {
+    const step = typeof rv === 'number' ? rv : 0, items = q.items || [];
+    if (step === 0) return { kind: 'wait', msg: 'Higher or Lower is about to start — get ready!', key: q.id + ':hl0' };
+    const idx = Math.floor((step - 1) / 2);
+    if (idx >= items.length) return { kind: 'wait' };
+    return { kind: 'q', q, idx, qkey: q.id + '#' + idx, phase: step % 2 === 1 ? 'open' : 'scored' };
+  }
+  if (q.type === 'ranking' || q.type === 'guess_breakdown') {
+    const total = (q.type === 'ranking' ? q.items : q.options || []).length, c = typeof rv === 'number' ? rv : 0;
+    return { kind: 'q', q, idx: null, qkey: q.id, step: c, phase: c <= 0 ? 'open' : (c >= total ? 'scored' : 'locked') };
+  }
+  return { kind: 'q', q, idx: null, qkey: q.id, phase: rv ? 'scored' : 'open' };
+}
+// Called whenever the deck state changes (hooked into broadcastState).
+function olSync(force) {
+  if (ONLINE.status !== 'open' && ONLINE.status !== 'reconnecting') return;
+  const cur = olCurrent();
+  const sig = cur.kind === 'q' ? cur.qkey + '|' + cur.phase + (cur.phase === 'locked' ? '|' + cur.step : '') : cur.kind + '|' + (cur.key || cur.msg || '');
+  ONLINE.cur = cur;
+  if (sig === ONLINE.sig && !force) { olChanged(false); return; }
+  const changed = sig !== ONLINE.sig;
+  ONLINE.sig = sig;
+  if (changed || force) {
+    if (cur.kind === 'q') {
+      if (cur.phase === 'open') olBroadcastQ(cur, false);
+      else if (cur.phase === 'locked') olBroadcast({ t: 'lock', qkey: cur.qkey, partial: olPartialText(cur) });
+      else olScore(cur);
+    } else olBroadcast({ t: 'wait', msg: cur.msg || '', idle: cur.kind === 'idle' });
+  }
+  olChanged(true);
+}
+function olBroadcastQ(cur, locked) {
+  const spec = olSpec(cur.q, cur.idx);
+  olPlayers().forEach(p => olSend(p, { t: 'q', spec, mine: p.ans[cur.qkey], locked: !!locked }));
+}
+function olSendStateTo(p) {
+  const cur = ONLINE.cur || olCurrent();
+  if (ONLINE.view === 'board') return olSendBoard(p);
+  if (cur.kind === 'q') {
+    if (cur.phase === 'scored') olSendResult(p, cur);
+    else olSend(p, { t: 'q', spec: olSpec(cur.q, cur.idx), mine: p.ans[cur.qkey], locked: cur.phase === 'locked', partial: cur.phase === 'locked' ? olPartialText(cur) : '' });
+  } else olSend(p, { t: 'wait', msg: cur.msg || '', idle: cur.kind === 'idle' });
+}
+
+// ---------- answers ----------
+function olClean(q, kind, v) {
+  switch (kind) {
+    case 'choice': { const i = Number(v); return Number.isInteger(i) && i >= 0 && i < (q.options || []).length ? i : null; }
+    case 'ou': return v === 'over' || v === 'under' ? v : null;
+    case 'hl': return v === 'higher' || v === 'lower' ? v : null;
+    case 'num': { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? Math.max(-1e9, Math.min(1e9, n)) : null; }
+    case 'text': { const s = String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60); return s || null; }
+    case 'list': { if (!Array.isArray(v)) return null; const o = v.map(x => String(x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40)).filter(Boolean).slice(0, 10); return o.length ? o : null; }
+    case 'multi': {
+      const n = (q.options || []).length; if (!Array.isArray(v) || v.length !== n) return null;
+      const o = v.map(x => { const f = Number(x); return x !== '' && x != null && Number.isFinite(f) ? Math.max(0, Math.min(100, f)) : null; });
+      return o.some(x => x == null) ? null : o;
+    }
+    case 'rank': {
+      const n = (q.items || []).length; if (!Array.isArray(v)) return null;
+      const seen = new Set(), o = [];
+      for (const x of v) { const i = Number(x); if (Number.isInteger(i) && i >= 0 && i < n && !seen.has(i)) { seen.add(i); o.push(i); } }
+      return o.length ? o : null;
+    }
+  }
+  return null;
+}
+function olOnAnswer(p, m) {
+  const cur = ONLINE.cur;
+  if (!cur || cur.kind !== 'q' || cur.phase !== 'open' || m.qkey !== cur.qkey) { olSend(p, { t: 'late', qkey: m.qkey }); return; }
+  const v = olClean(cur.q, olKind(cur.q), m.v);
+  if (v == null) { olSend(p, { t: 'bad', qkey: m.qkey }); return; }
+  p.ans[cur.qkey] = v;
+  olSend(p, { t: 'ack', qkey: cur.qkey, v });
+  olSave(); olChanged(true);
+}
+const olAnswered = qkey => olPlayers().filter(p => p.connected && p.ans[qkey] != null).length;
+
+// ---------- scoring ----------
+function olScoreOne(q, cur, v) {
+  const kind = olKind(q), S = OSCORE; let pts = 0, ok = false, detail = '';
+  switch (kind) {
+    case 'choice': case 'ou': ok = q.correct != null && v === q.correct; pts = ok ? S.max : 0; break;
+    case 'hl': {
+      const items = q.items || [], it = items[cur.idx], base = cur.idx === 0 ? q.startPct : (items[cur.idx - 1] || {}).pct;
+      if (it && it.pct != null && base != null) { ok = v === (it.pct > base ? 'higher' : 'lower'); pts = ok ? olShare(cur.idx, items.length) : 0; }
+      break;
+    }
+    case 'num': {
+      const a = parseFloat(q.answer); if (!isFinite(a)) break;
+      const d = Math.abs(v - a);
+      pts = olTier(d, S.close); ok = d <= 2;
+      detail = d === 0 ? 'Spot on!' : 'Off by ' + olFmt(d) + (q.type === 'guess_pct' ? ' points' : '');
+      break;
+    }
+    case 'text': ok = olNorm(v) !== '' && olNorm(v) === olNorm(q.answer); pts = ok ? S.max : 0; break;
+    case 'list': {
+      const key = new Set((q.answers || []).map(a => olNorm(typeof a === 'string' ? a : a && a.text)).filter(Boolean));
+      const got = new Set(); v.forEach(x => { const n = olNorm(x); if (key.has(n)) got.add(n); });
+      pts = key.size ? Math.min(S.max, Math.round(got.size * S.max / key.size)) : 0; ok = got.size > 0; detail = got.size + ' on the list';
+      break;
+    }
+    case 'multi': {
+      const opts = q.options || []; let exact = 0;
+      let sum = 0;
+      opts.forEach((o, i) => { const x = parseFloat(v[i]), a = parseFloat(o.pct); const p = isFinite(x) && isFinite(a) ? olTier(Math.abs(x - a), S.close) : 0; sum += p; if (p === S.max) exact++; });
+      pts = opts.length ? Math.round(sum / opts.length) : 0; ok = pts > 0; detail = exact + ' spot on';
+      break;
+    }
+    case 'rank': {
+      const n = (q.items || []).length; let right = 0; v.forEach((idx, pos) => { if (idx === pos) right++; });
+      pts = n ? Math.round(right * S.max / n) : 0; ok = right === n; detail = right + ' of ' + n + ' in the right place';
+      break;
+    }
+  }
+  return { pts, ok, answered: true, detail };
+}
+// What the big screen has revealed so far during a step-by-step reveal.
+function olPartialText(cur) {
+  const q = cur.q, n = cur.step || 0;
+  if (q.type === 'ranking') return (q.items || []).slice(0, n).map((it, i) => '#' + (i + 1) + ' ' + olPlain(it.name)).join(' · ');
+  if (q.type === 'guess_breakdown') return (q.options || []).slice(0, n).map(o => olPlain(o.label) + ' ' + o.pct + '%').join(' · ');
+  return '';
+}
+function olRevealText(cur) {
+  const q = cur.q;
+  switch (olKind(q)) {
+    case 'choice': { const o = (q.options || [])[q.correct]; return o ? 'Answer: ' + olPlain(o.text) + (o.pct != null ? ' (' + o.pct + '%)' : '') : ''; }
+    case 'ou': return q.correct ? 'Answer: ' + String(q.correct).toUpperCase() + (q.actual != null ? ' — it was ' + q.actual + '%' : '') : '';
+    case 'num': return q.answer != null && q.answer !== '' ? 'Answer: ' + q.answer + (q.type === 'guess_pct' ? '%' : (q.unit || '')) : '';
+    case 'text': return q.answer ? 'Answer: ' + olPlain(q.answer) : '';
+    case 'list': { const a = (q.answers || []).slice(0, 5).map(x => olPlain(typeof x === 'string' ? x : x.text)); return a.length ? 'Top answers: ' + a.join(', ') : ''; }
+    case 'multi': return (q.options || []).map(o => olPlain(o.label) + ' ' + o.pct + '%').join(' · ');
+    case 'rank': return 'Order: ' + (q.items || []).map(i => olPlain(i.name)).join(' → ');
+    case 'hl': { const it = (q.items || [])[cur.idx]; return it && it.pct != null ? 'Answer: ' + it.pct + '%' : ''; }
+  }
+  return '';
+}
+// Idempotent: scrolling back and forth over a revealed question never double-counts.
+function olScore(cur) {
+  const q = cur.q, qkey = cur.qkey, ps = olPlayers();
+  ps.forEach(p => {
+    const v = p.ans[qkey];
+    let r = v != null ? olScoreOne(q, cur, v) : { pts: 0, ok: false, answered: false, detail: '' };
+    if (p.ovr && p.ovr[qkey] != null && v != null) { r.ok = !!p.ovr[qkey]; r.pts = r.ok ? OSCORE.max : 0; }
+    p.score += r.pts - (p.pts[qkey] || 0); p.pts[qkey] = r.pts; p.res[qkey] = r;
+  });
+  olSave();
+  ps.forEach(p => olSendResult(p, cur));
+}
+function olSendResult(p, cur) {
+  const r = p.res[cur.qkey] || { pts: 0, ok: false, answered: false, detail: '' };
+  olSend(p, { t: 'res', qkey: cur.qkey, ok: r.ok, pts: r.pts, answered: r.answered, detail: r.detail, reveal: olRevealText(cur), score: p.score, rank: olRankOf(p), of: olPlayers().length });
+}
+function olOverride(pid, val) {
+  const cur = ONLINE.cur, p = ONLINE.players[pid];
+  if (!cur || cur.kind !== 'q' || !p) return;
+  p.ovr[cur.qkey] = val;
+  if (cur.phase === 'scored') olScore(cur); else olSave();
+  olChanged(true);
+}
+function olSendBoard(p) {
+  const b = olBoard();
+  olSend(p, { t: 'board', top: b.slice(0, 8).map(x => ({ n: x.name, s: x.score, me: x.id === p.id })), score: p.score, rank: olRankOf(p), of: b.length });
+}
+function olSetView(v) {
+  ONLINE.view = ONLINE.view === v ? null : v;
+  if (ONLINE.view === 'board') olPlayers().forEach(olSendBoard);
+  else olPlayers().forEach(olSendStateTo);
+  olChanged(true);
+}
+
+// ---------- rendering: shared bits ----------
+// Contestant scores on the big screen → keep the audience board out of the way.
+function olScoresUp() {
+  const s = state.phase === 'play' ? slides[state.current] : null;
+  return !!(s && s.dataset.type === 'scores');
+}
+function olPublic() {
+  if (ONLINE.status === 'off') return null;
+  const ps = olPlayers();
+  return {
+    code: ONLINE.code, url: olJoinUrl(), view: olScoresUp() ? null : ONLINE.view, status: ONLINE.status,
+    count: ps.filter(p => p.connected).length,
+    names: ps.slice(-40).map(p => ({ n: p.name, c: p.connected })),
+    board: olBoard().slice(0, 8).map(p => ({ n: p.name, s: p.score })),
+  };
+}
+function olShortUrl(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\?join=.*/, ''); }
+function olJoinHtml(info) {
+  const qr = olQr(info.url);
+  const seenBefore = olSeen; olSeen = new Set(info.names.map(x => x.n));
+  const chips = info.names.map(x => `<span class="jo-chip${x.c ? '' : ' off'}"${seenBefore.has(x.n) ? '' : ' style="animation:joPop .35s ease-out both"'}>${escHtml(x.n)}</span>`).join('');
+  return `<div class="jo-wrap">
+    <div class="jo-qr">${qr || '<div style="font-family:var(--mono);font-size:2.4vmin;padding:4vmin">QR unavailable — type the address instead.</div>'}</div>
+    <div class="jo-side">
+      <div class="jo-kicker">Play along on your phone</div>
+      <div class="jo-title">Scan to <em>join</em></div>
+      <div class="jo-url">${escHtml(olShortUrl(info.url))}</div>
+      <div class="jo-kicker" style="margin-bottom:-1vmin">or enter room code</div>
+      <div class="jo-code">${escHtml(info.code)}</div>
+      <div class="jo-count">${info.count} player${info.count === 1 ? '' : 's'} in</div>
+      <div class="jo-names">${chips}</div>
+    </div></div>`;
+}
+function olBoardHtml(info) {
+  const rows = info.board.length ? info.board.map((x, i) => `<div class="jo-row"><div class="jo-rank">${i + 1}</div><div class="jo-name">${escHtml(x.n)}</div><div class="jo-score">${x.s}</div></div>`).join('')
+    : '<div class="jo-row"><div></div><div class="jo-name">No players yet</div><div></div></div>';
+  return `<div class="jo-board"><div class="jo-kicker" style="text-align:center">Audience</div><div class="jo-title">Leader<em>board</em></div>${rows}</div>`;
+}
+// The big screen = the solo window or the audience window (never the presenter console).
+function olRenderBig(info) {
+  const el = document.getElementById('join-overlay'); if (!el) return;
+  if (info === undefined) info = role === 'audience' ? olAudInfo : olPublic();
+  else if (role === 'audience') olAudInfo = info;
+  const visible = !!(info && info.view) && role !== 'presenter' && !IS_PLAYER;
+  const sig = visible ? JSON.stringify(info) + (info.view === 'join' && !window.qrcode ? 'x' : '') : '';
+  if (sig === olBigSig) return;
+  olBigSig = sig;
+  if (!visible) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  el.classList.add('on');
+  el.innerHTML = info.view === 'board' ? olBoardHtml(info) : olJoinHtml(info);
+}
+function olRenderFab() {
+  const f = document.getElementById('online-fab'); if (!f) return;
+  const on = ONLINE.status !== 'off', cur = ONLINE.cur;
+  f.classList.toggle('live', on);
+  let t = 'Online play';
+  if (on) {
+    const n = olPlayers().filter(p => p.connected).length;
+    t = ONLINE.code + ' · ' + n + ' in';
+    if (cur && cur.kind === 'q' && cur.phase === 'open') t += ' · ' + olAnswered(cur.qkey) + '/' + n + ' answered';
+  }
+  document.getElementById('online-fab-label').textContent = t;
+  const pb = document.getElementById('pbar-online');   // compact: the presenter bar is tight on space
+  if (pb) pb.textContent = on ? '📱 ' + ONLINE.code + ' · ' + olPlayers().filter(p => p.connected).length + ' in' : '📱 Online';
+}
+function olRenderPside() {
+  const el = document.getElementById('pside-online'); if (!el) return;
+  if (ONLINE.status === 'off') { el.innerHTML = '<div class="po-line" style="color:var(--text-muted)">Off. Use “📱 Online play” to let the audience join from their phones.</div>'; return; }
+  const ps = olPlayers().filter(p => p.connected), cur = ONLINE.cur;
+  let h = `<div class="po-line"><b>${escHtml(ONLINE.code)}</b> · ${ps.length} player${ps.length === 1 ? '' : 's'} in</div>`;
+  if (cur && cur.kind === 'q') {
+    const a = olAnswered(cur.qkey);
+    h += `<div class="po-line">${cur.phase === 'open' ? 'Answered' : 'Answers closed'}: <b>${a}/${ps.length}</b></div>`;
+  }
+  h += olBoard().slice(0, 5).map((p, i) => `<div class="po-top"><span>${i + 1}. ${escHtml(p.name)}</span><b>${p.score}</b></div>`).join('');
+  el.innerHTML = h;
+}
+
+// ---------- rendering: host control panel ----------
+function olRenderModal() {
+  const body = document.getElementById('online-modal-body'); if (!body) return;
+  const on = ONLINE.status !== 'off', saved = !on ? olLoad() : null, cur = ONLINE.cur, ps = olPlayers();
+  const base = olBase(), url = olJoinUrl();
+  let h = '';
+  if (ONLINE.err) h += `<div class="ol-warn">${escHtml(ONLINE.err)}</div>`;
+  if (!on) {
+    h += `<p>Let the audience scan a QR code, join from their phones and play along. Their answers are scored automatically and shown on a leaderboard.</p>`;
+    if (location.protocol === 'file:' && !base) h += `<div class="ol-warn">You opened this as a local file, so phones can't reach it. Open the published site (for example your GitHub Pages address) — or paste that address below.</div>`;
+    h += `<div class="ol-btns"><button class="ol-btn primary" data-ol="start">${saved && saved.code ? 'Resume room ' + escHtml(saved.code) + ' (' + (saved.order || []).length + ' players)' : 'Start online room'}</button></div>`;
+  } else {
+    h += `<div class="ol-row">
+      <div class="ol-qr">${url ? olQr(url) : ''}</div>
+      <div class="ol-info">
+        <div class="ol-h">${ONLINE.status === 'open' ? 'Room open' : (ONLINE.status === 'connecting' ? 'Opening room…' : 'Reconnecting…')}</div>
+        <div class="ol-code">${escHtml(ONLINE.code)}</div>
+        <div class="ol-url">${url ? escHtml(url) : 'Set the site address below to get a QR code.'}</div>
+        <div class="ol-btns">
+          <button class="ol-btn ${ONLINE.view === 'join' ? 'on' : 'primary'}" data-ol="view-join">${ONLINE.view === 'join' ? 'Hide join screen' : 'Show join screen (J)'}</button>
+          <button class="ol-btn ${ONLINE.view === 'board' ? 'on' : ''}" data-ol="view-board">${ONLINE.view === 'board' ? 'Hide leaderboard' : 'Show leaderboard (L)'}</button>
+          <button class="ol-btn" data-ol="copy">Copy link</button>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" data-ol="lock" ${ONLINE.locked ? 'checked' : ''}> Lock room (no new players)</label>
+      </div></div>`;
+    if (cur && cur.kind === 'q') {
+      const n = ps.filter(p => p.connected).length, a = olAnswered(cur.qkey), kind = olKind(cur.q);
+      h += `<div><div class="ol-h">This question — ${cur.phase === 'open' ? 'open for answers' : (cur.phase === 'locked' ? 'answers closed' : 'scored')}</div>
+        <div class="ol-prog"><i style="width:${n ? Math.round(100 * a / n) : 0}%"></i></div><div>${a} of ${n} answered</div>`;
+      if (kind === 'text' || kind === 'list') {
+        h += '<div style="margin-top:8px">' + ps.filter(p => p.ans[cur.qkey] != null).map(p => {
+          const v = p.ans[cur.qkey], ov = p.ovr && p.ovr[cur.qkey], r = p.res[cur.qkey];
+          const shown = Array.isArray(v) ? v.join(', ') : v;
+          const judge = kind === 'text' ? `<button class="ol-btn sm ${ov === true || (ov == null && r && r.ok) ? 'on' : ''}" data-ol="ovr" data-pid="${p.id}" data-v="1">✓</button><button class="ol-btn sm ${ov === false || (ov == null && r && !r.ok && cur.phase === 'scored') ? 'on' : ''}" data-ol="ovr" data-pid="${p.id}" data-v="0">✗</button>` : '';
+          return `<div class="ol-ans"><b>${escHtml(p.name)}</b><span>${escHtml(shown)}</span>${judge}</div>`;
+        }).join('') + '</div>';
+        if (kind === 'text') h += '<p class="ol-note" style="margin-top:6px">Fill-in answers are matched automatically; use ✓ / ✗ to overrule a player.</p>';
+      }
+      h += '</div>';
+    }
+    h += `<div><div class="ol-h">Players (${ps.length})</div>${ps.length ? `<table class="ol-table"><tr><th></th><th>Name</th><th style="text-align:right">Score</th><th></th></tr>${olBoard().map(p => `<tr><td><span class="ol-live ${p.connected ? '' : 'off'}"></span></td><td>${escHtml(p.name)}</td><td class="num">${p.score}</td><td style="text-align:right"><button class="ol-btn sm" data-ol="kick" data-pid="${p.id}">Remove</button></td></tr>`).join('')}</table>` : '<p class="ol-note">Nobody yet — show the join screen and let people scan.</p>'}</div>`;
+    h += `<div class="ol-btns"><button class="ol-btn" data-ol="reset">Reset scores</button><button class="ol-btn danger" data-ol="stop">Close room</button></div>`;
+  }
+  h += `<div><div class="ol-h">Site address phones should open</div>
+    <input class="ol-input" id="ol-base" value="${escHtml(base)}" placeholder="https://yourname.github.io/Non-Census/non-census.html">
+    <div class="ol-btns" style="margin-top:6px"><button class="ol-btn sm" data-ol="savebase">Save address</button></div>
+    <p class="ol-note" style="margin-top:6px">Defaults to the page you're on. Players need internet access; the host window must stay open. Scoring: every question is worth up to ${OSCORE.max}. Right/wrong questions are all or nothing; % guesses, breakdown rows and the tiebreaker earn 100/80/60/40/20 for being exact / within 2 / 5 / 10 / 20; Higher/Lower, ranking and name-as-many split the ${OSCORE.max} across their parts. Contestant scores are separate.</p></div>`;
+  body.innerHTML = h;
+}
+function olRenderModalSafe() {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('#online-modal-body') && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'checkbox') return;
+  olRenderModal();
+}
+function olOpenModal() { ONLINE.modal = true; document.getElementById('online-overlay').classList.add('on'); olRenderModal(); }
+function olCloseModal() { ONLINE.modal = false; document.getElementById('online-overlay').classList.remove('on'); }
+
+// One place that refreshes every host-side surface. notify=true also pings the audience window.
+function olChanged(notify) {
+  olRenderBig(); olRenderFab(); olRenderPside();
+  if (ONLINE.modal) olRenderModalSafe();
+  if (notify) {
+    clearTimeout(ONLINE.notifyT);
+    ONLINE.notifyT = setTimeout(() => { try { postSyncMessage({ type: 'online', payload: olPublic() }); } catch (e) {} }, 120);
+  }
+}
+// Hook called from broadcastState() (host windows only)
+function olHook() { if (ONLINE.status !== 'off') olSync(false); }
+
+function olInit() {
+  const $id = id => document.getElementById(id);
+  $id('online-fab').addEventListener('click', e => { e.stopPropagation(); olOpenModal(); });
+  const pb = $id('pbar-online'); if (pb) pb.addEventListener('click', e => { e.stopPropagation(); olOpenModal(); });
+  $id('online-close').addEventListener('click', olCloseModal);
+  $id('online-overlay').addEventListener('click', e => { if (e.target.id === 'online-overlay') olCloseModal(); });
+  $id('online-modal').addEventListener('click', e => e.stopPropagation());
+  $id('online-modal-body').addEventListener('change', e => {
+    if (e.target.dataset && e.target.dataset.ol === 'lock') { ONLINE.locked = e.target.checked; olSave(); olChanged(true); }
+  });
+  $id('online-modal-body').addEventListener('click', e => {
+    const b = e.target.closest('[data-ol]'); if (!b || b.tagName === 'INPUT') return;
+    const a = b.dataset.ol, pid = b.dataset.pid;
+    if (a === 'start') olStart();
+    else if (a === 'stop') { if (confirm('Close the room and forget all players and scores?')) olStop(true); }
+    else if (a === 'view-join') olSetView('join');
+    else if (a === 'view-board') olSetView('board');
+    else if (a === 'copy') { const u = olJoinUrl(); if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }).catch(() => {}); }
+    else if (a === 'kick') {
+      const p = ONLINE.players[pid]; if (!p) return;
+      olSend(p, { t: 'kicked' }); const c = ONLINE.conns.get(pid); if (c) { try { setTimeout(() => c.close(), 200); } catch (x) {} ONLINE.conns.delete(pid); }
+      delete ONLINE.players[pid]; ONLINE.order = ONLINE.order.filter(x => x !== pid); olSave(); olChanged(true);
+    }
+    else if (a === 'reset') {
+      if (!confirm('Reset every player’s score to 0?')) return;
+      olPlayers().forEach(p => { p.score = 0; p.pts = {}; p.res = {}; p.ans = {}; p.ovr = {}; });
+      olSave(); ONLINE.sig = ''; olSync(true);
+    }
+    else if (a === 'ovr') olOverride(pid, b.dataset.v === '1');
+    else if (a === 'savebase') {
+      let v = (document.getElementById('ol-base').value || '').trim();
+      if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      try { if (v) localStorage.setItem(OL_BASE_KEY, v); else localStorage.removeItem(OL_BASE_KEY); } catch (x) {}
+      olChanged(true);
+    }
+  });
+  // J = join screen, L = leaderboard (host windows only)
+  document.addEventListener('keydown', e => {
+    if (role === 'audience' || IS_PLAYER || ONLINE.status === 'off') return;
+    if (e.target.matches && e.target.matches('input, textarea, select')) return;
+    if (document.getElementById('studio').classList.contains('visible') || ONLINE.modal) return;
+    if (e.code === 'KeyJ') { e.preventDefault(); olSetView('join'); }
+    else if (e.code === 'KeyL') { e.preventDefault(); olSetView('board'); }
+  });
+  setInterval(() => olRenderBig(), 1000);   // picks up solo ↔ presenter role changes
+  olRenderFab(); olRenderPside();
+}
+
+// ╔════════════════════════════════════════════════╗
+// ║ ONLINE PLAY — the phone (player) side          ║
+// ╚════════════════════════════════════════════════╝
+const PL = {
+  code: '', name: '', rid: '', peer: null, conn: null,
+  joined: false, screen: 'name', score: 0, rank: null, of: null,
+  spec: null, mine: null, locked: false, draft: {}, res: null, board: null, msg: '', err: '',
+  tries: 0, ended: false, denied: false, retryT: null, joinT: null,
+};
+const plEsc = s => escHtml(s);
+const PL_LABELS = { choice: 'Pick one', ou: 'Over or under?', num: 'Your guess', text: 'Fill in the blank', list: 'Name as many as you can', multi: 'Guess each percentage', rank: 'Put them in order', hl: 'Higher or lower?' };
+
+function startPlayer() {
+  document.body.classList.add('player-mode');
+  document.title = 'Non-Census — Join';
+  const q = new URLSearchParams(location.search);
+  PL.code = String(q.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(OL_PLAYER_KEY)); } catch (e) {}
+  if (saved && saved.code === PL.code) { PL.name = saved.name || ''; PL.rid = saved.rid || ''; }
+  if (!PL.rid) PL.rid = 't' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+  document.getElementById('player-view').addEventListener('click', plClick);
+  document.getElementById('player-view').addEventListener('input', plInput);
+  document.getElementById('player-view').addEventListener('submit', e => { e.preventDefault(); plSubmitName(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && PL.joined && !PL.ended && !(PL.conn && PL.conn.open)) plConnect();
+  });
+  if (!PL.code) { PL.screen = 'error'; PL.err = 'This link is missing a room code. Scan the QR code on the big screen again.'; }
+  else if (PL.name) { plConnect(); return; }
+  plRender();
+}
+function plSaveMe() { try { localStorage.setItem(OL_PLAYER_KEY, JSON.stringify({ code: PL.code, name: PL.name, rid: PL.rid })); } catch (e) {} }
+
+// ---------- connection ----------
+function plLibs(cb) {
+  if (window.Peer) return cb();
+  let n = 0; const t = setInterval(() => {
+    if (window.Peer) { clearInterval(t); cb(); }
+    else if (++n > 120) { clearInterval(t); plFail('Couldn’t load the connection library. Check your internet and reload this page.'); }
+  }, 100);
+}
+function plFail(msg) { clearTimeout(PL.joinT); PL.screen = 'error'; PL.err = msg; PL.joined = false; plRender(); }
+function plConnect() {
+  clearTimeout(PL.retryT);
+  if (!PL.joined) { PL.screen = 'connecting'; plRender(); } else plBanner('Reconnecting…');
+  plLibs(() => {
+    if (PL.peer && !PL.peer.destroyed && PL.peer.open) { plDial(); return; }
+    try { if (PL.peer) PL.peer.destroy(); } catch (e) {}
+    let peer;
+    try { peer = new Peer(olPeerOpts()); } catch (e) { plFail('This browser can’t connect (' + e.message + ').'); return; }
+    PL.peer = peer;
+    peer.on('open', plDial);
+    peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => {
+      if (e.type === 'peer-unavailable') { if (PL.joined) plRetry(); else plFail('Couldn’t find room ' + PL.code + '. Check the code, or ask the host to open the room.'); }
+      else if (!PL.joined) plFail('Couldn’t reach the game (' + e.type + '). Check your connection and try again.');
+      else plRetry();
+    });
+  });
+}
+function plDial() {
+  const conn = PL.peer.connect('nonc-' + PL.code, { reliable: true, serialization: 'json' });
+  PL.conn = conn;
+  conn.on('open', () => { conn.send({ t: 'join', name: PL.name, rid: PL.rid }); });
+  conn.on('data', m => { try { plOnMsg(m); } catch (e) { console.error(e); } });
+  conn.on('close', () => { if (PL.conn === conn) plRetry(); });
+  conn.on('error', () => { if (PL.conn === conn) plRetry(); });
+  clearTimeout(PL.joinT);
+  if (!PL.joined) PL.joinT = setTimeout(() => { if (!PL.joined && !PL.denied) plFail('Couldn’t find room ' + PL.code + '. Check the code, or ask the host to open the room.'); }, 12000);
+}
+function plRetry() {
+  if (PL.ended || PL.denied) return;
+  plBanner('Reconnecting…');
+  clearTimeout(PL.retryT);
+  PL.retryT = setTimeout(plConnect, 1500 + Math.min(PL.tries++, 6) * 1000);
+}
+function plBanner(t) { const el = document.getElementById('pl-banner'); if (el) el.textContent = t || ''; }
+function plSend(m) { if (PL.conn && PL.conn.open) { try { PL.conn.send(m); return true; } catch (e) {} } return false; }
+
+function plOnMsg(m) {
+  if (!m || !m.t) return;
+  switch (m.t) {
+    case 'welcome':
+      clearTimeout(PL.joinT); PL.tries = 0; PL.joined = true; PL.name = m.name; PL.score = m.score; PL.rank = m.rank; PL.of = m.of; plSaveMe();
+      if (PL.screen === 'connecting' || PL.screen === 'name' || PL.screen === 'error') { PL.screen = 'wait'; PL.msg = ''; PL.idle = true; plRender(); } else plBanner('');
+      break;
+    case 'q':
+      PL.spec = m.spec; PL.mine = m.mine != null ? m.mine : null; PL.locked = !!m.locked; PL.partial = m.partial || ''; PL.res = null; PL.screen = 'q';
+      PL.draft = plDraftFrom(m.spec, PL.mine); plRender(); break;
+    case 'lock':
+      if (PL.spec && PL.spec.qkey === m.qkey) { PL.locked = true; PL.partial = m.partial || ''; if (PL.screen === 'q') plRender(); } break;
+    case 'ack':
+      if (PL.spec && PL.spec.qkey === m.qkey) { PL.mine = m.v; plSubmitted(); } break;
+    case 'late': PL.locked = true; plRender(); break;
+    case 'bad': plBanner('That answer didn’t look right — try again.'); break;
+    case 'res':
+      PL.score = m.score; PL.rank = m.rank; PL.of = m.of; PL.res = m; PL.screen = 'res'; plRender(); break;
+    case 'wait':
+      PL.screen = 'wait'; PL.msg = m.msg || ''; PL.idle = !!m.idle; plRender(); break;
+    case 'board':
+      PL.score = m.score; PL.rank = m.rank; PL.of = m.of; PL.board = m.top; PL.screen = 'board'; plRender(); break;
+    case 'denied': PL.denied = true; plFail(m.msg || 'You can’t join this room.'); break;
+    case 'kicked': PL.ended = true; PL.joined = false; PL.screen = 'ended'; PL.msg = 'The host removed you from this game.'; try { localStorage.removeItem(OL_PLAYER_KEY); } catch (e) {} plRender(); break;
+    case 'ended': PL.ended = true; PL.screen = 'ended'; PL.msg = 'The host closed this game. Thanks for playing!'; plRender(); break;
+  }
+}
+
+// ---------- screens ----------
+function plHead() {
+  if (PL.joined) return `<div class="pl-head"><span class="nm">${plEsc(PL.name)}</span><span class="sc">${PL.rank ? '#' + PL.rank + (PL.of ? '/' + PL.of : '') + ' · ' : ''}<b>${PL.score}</b> pts</span></div>`;
+  return `<div class="pl-head"><span class="nm">Non-Census</span><span>Room ${plEsc(PL.code)}</span></div>`;
+}
+function plRender() {
+  const root = document.getElementById('player-view'); if (!root) return;
+  let b = '';
+  switch (PL.screen) {
+    case 'name': b = `<div class="pl-brand">NON<span>-</span>CENSUS</div><div class="pl-kicker">Play along</div>
+      <form class="pl-card"><label class="pl-kicker" for="pl-name">Your name</label>
+      <input class="pl-input" id="pl-name" maxlength="16" autocomplete="nickname" autocapitalize="words" placeholder="e.g. Sam" value="${plEsc(PL.name)}">
+      <button class="pl-btn" type="submit" data-pl="join">Join game</button></form>`; break;
+    case 'connecting': b = `<div class="pl-center"><div class="pl-brand">NON<span>-</span>CENSUS</div><p class="pl-sub"><span class="pl-pulse"></span>Joining room ${plEsc(PL.code)}…</p></div>`; break;
+    case 'error': b = `<div class="pl-center"><div class="pl-brand">NON<span>-</span>CENSUS</div><p class="pl-err">${plEsc(PL.err)}</p>${PL.denied ? '' : '<button class="pl-btn" data-pl="retry">Try again</button>'}</div>`; break;
+    case 'ended': b = `<div class="pl-center"><div class="pl-brand">NON<span>-</span>CENSUS</div><p class="pl-sub">${plEsc(PL.msg)}</p></div>`; break;
+    case 'wait': b = `<div class="pl-center"><p class="pl-q" style="font-size:28px">${plEsc(PL.msg || (PL.idle ? 'You’re in!' : 'Eyes on the big screen'))}</p><p class="pl-sub"><span class="pl-pulse"></span>${PL.idle ? 'Waiting for the game to start…' : 'Next question coming up…'}</p></div>`; break;
+    case 'q': b = plQuestion(); break;
+    case 'res': b = plResult(); break;
+    case 'board': b = `<div class="pl-kicker" style="margin-top:6px">Leaderboard</div><div class="pl-card"><table class="pl-brd">${(PL.board || []).map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${plEsc(x.n)}</td><td>${x.s}</td></tr>`).join('')}</table></div><p class="pl-sub" style="text-align:center">You’re #${PL.rank} of ${PL.of}</p>`; break;
+  }
+  root.innerHTML = `<div class="pl-wrap">${plHead()}<div class="pl-err" id="pl-banner" style="text-align:center;margin:0"></div>${b}</div>`;
+}
+function plDraftFrom(sp, mine) {
+  const d = {};
+  if (sp.kind === 'num') d.v = mine != null ? String(mine) : '';
+  else if (sp.kind === 'text') d.v = mine != null ? String(mine) : '';
+  else if (sp.kind === 'list') d.v = Array.isArray(mine) ? mine.join('\n') : '';
+  else if (sp.kind === 'multi') d.v = Array.isArray(mine) ? mine.map(String) : sp.rows.map(() => '');
+  else if (sp.kind === 'rank') d.v = Array.isArray(mine) ? mine.slice() : [];
+  return d;
+}
+function plQuestion() {
+  const sp = PL.spec, lock = PL.locked, mine = PL.mine, dis = lock ? 'disabled' : '';
+  let h = `<div class="pl-kicker">${plEsc(sp.label || PL_LABELS[sp.kind] || 'Question')}</div>`;
+  const status = lock ? '<div class="pl-ok" style="color:var(--brick)">Answers are closed</div>' + (PL.partial ? '<div class="pl-partial"><div class="pl-kicker">Revealed so far</div>' + plEsc(PL.partial) + '</div>' : '') : (mine != null ? '<div class="pl-ok" id="pl-ok">✓ Locked in — change it any time before the reveal</div>' : '<div class="pl-ok" id="pl-ok"></div>');
+  switch (sp.kind) {
+    case 'choice':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div><div class="pl-opts">${sp.options.map((o, i) => `<button class="pl-opt${mine === i ? ' sel' : ''}" data-pl="choice" data-i="${i}" ${dis}><b>${String.fromCharCode(65 + i)}</b><span>${plEsc(o)}</span></button>`).join('')}</div>` + status; break;
+    case 'ou':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div>${sp.number != null ? `<div class="pl-big" style="text-align:center">${plEsc(sp.number)}%</div>` : ''}
+        <div class="pl-pair"><button class="pl-opt${mine === 'over' ? ' sel' : ''}" data-pl="ou" data-v="over" ${dis}>Over</button><button class="pl-opt${mine === 'under' ? ' sel' : ''}" data-pl="ou" data-v="under" ${dis}>Under</button></div>` + status; break;
+    case 'hl':
+      h += `<div class="pl-kicker" style="margin-top:-4px">Item ${sp.idx + 1} of ${sp.of}</div><div class="pl-q">${plEsc(sp.text)}</div>
+        <div class="pl-card" style="text-align:center"><div class="pl-kicker">Baseline</div><div class="pl-big">${sp.baseline != null ? plEsc(sp.baseline) + '%' : '?'}</div><div class="pl-q" style="margin:0">${plEsc(sp.name)}</div></div>
+        <div class="pl-pair"><button class="pl-opt${mine === 'higher' ? ' sel' : ''}" data-pl="hl" data-v="higher" ${dis}>▲ Higher</button><button class="pl-opt${mine === 'lower' ? ' sel' : ''}" data-pl="hl" data-v="lower" ${dis}>▼ Lower</button></div>` + status; break;
+    case 'num':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div><div class="pl-card">${sp.pct ? `<input class="pl-range" type="range" min="0" max="100" step="1" id="pl-range" value="${plEsc(PL.draft.v === '' ? 50 : PL.draft.v)}" ${dis}>` : ''}
+        <input class="pl-input" id="pl-num" type="number" inputmode="decimal" step="any" placeholder="${sp.pct ? '0–100' : 'Your number'}" value="${plEsc(PL.draft.v)}" ${dis}>${sp.unit && !sp.pct ? `<div class="pl-sub" style="margin:0 0 10px">${plEsc(sp.unit)}</div>` : ''}
+        <button class="pl-btn" data-pl="num" ${dis}>${mine != null ? 'Update answer' : 'Lock it in'}</button>${status}</div>`; break;
+    case 'text':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div><div class="pl-card"><input class="pl-input" id="pl-text" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Type your answer" value="${plEsc(PL.draft.v)}" ${dis}>
+        <button class="pl-btn" data-pl="text" ${dis}>${mine != null ? 'Update answer' : 'Lock it in'}</button>${status}</div>`; break;
+    case 'list':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div>${sp.prompt ? `<p class="pl-sub">${plEsc(sp.prompt)}</p>` : ''}<div class="pl-card"><textarea class="pl-input" id="pl-list" placeholder="One answer per line (up to ${sp.max})" ${dis}>${plEsc(PL.draft.v)}</textarea>
+        <button class="pl-btn" data-pl="list" ${dis}>${mine != null ? 'Update answers' : 'Lock them in'}</button>${status}</div>`; break;
+    case 'multi':
+      h += `<div class="pl-q">${plEsc(sp.text)}</div><div class="pl-card">${sp.rows.map((r, i) => `<div class="pl-row"><label for="pl-m${i}">${plEsc(r)}</label><input class="pl-input" id="pl-m${i}" data-m="${i}" type="number" inputmode="decimal" min="0" max="100" placeholder="%" value="${plEsc(PL.draft.v[i])}" ${dis}></div>`).join('')}
+        <button class="pl-btn" data-pl="multi" ${dis}>${mine != null ? 'Update answer' : 'Lock it in'}</button>${status}</div>`; break;
+    case 'rank': {
+      const order = PL.draft.v;
+      h += `<div class="pl-q">${plEsc(sp.text)}</div><p class="pl-sub">Tap in order — first tap is #1.</p><div class="pl-opts">${sp.items.map(it => { const pos = order.indexOf(it.i); return `<button class="pl-opt pl-rank-item${pos >= 0 ? ' sel' : ''}" data-pl="rank" data-i="${it.i}" ${dis}><b>${pos >= 0 ? pos + 1 : '·'}</b><span>${plEsc(it.n)}</span></button>`; }).join('')}</div>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px"><button class="pl-btn ghost" style="margin:0" data-pl="rankclear" ${dis}>Clear</button><button class="pl-btn" data-pl="ranksend" ${dis || (order.length ? '' : 'disabled')}>${mine != null ? 'Update order' : 'Lock it in'}</button></div>${status}`; break;
+    }
+  }
+  return h;
+}
+function plResult() {
+  const r = PL.res; if (!r) return '';
+  const good = r.ok || r.pts > 0;
+  const title = !r.answered ? 'No answer' : (r.ok ? 'Nailed it!' : (r.pts > 0 ? 'Close!' : 'Not this time'));
+  return `<div class="pl-card pl-result ${good ? 'good' : 'bad'}"><div class="big">${plEsc(title)}</div><div class="pts">+${r.pts}</div>
+    <div class="ans">${plEsc(r.reveal || '')}${r.detail ? '<br>' + plEsc(r.detail) : ''}</div></div>
+    <p class="pl-sub" style="text-align:center">You’re <b>#${r.rank}</b> of ${r.of} with <b>${r.score}</b> points.<br>Eyes on the big screen…</p>`;
+}
+function plSubmitted() { if (PL.screen === 'q') plRender(); }
+
+// ---------- events ----------
+function plSubmitName() {
+  const el = document.getElementById('pl-name'); const n = olName(el ? el.value : PL.name);
+  if (!n) { if (el) el.focus(); return; }
+  PL.name = n; plSaveMe(); plConnect();
+}
+function plAnswer(v) {
+  if (!PL.spec || PL.locked) return;
+  if (!plSend({ t: 'ans', qkey: PL.spec.qkey, v })) plBanner('Not connected — reconnecting…');
+}
+function plClick(e) {
+  const b = e.target.closest('[data-pl]'); if (!b || b.disabled) return;
+  const a = b.dataset.pl;
+  if (a === 'join') { e.preventDefault(); plSubmitName(); }
+  else if (a === 'retry') { PL.denied = false; PL.tries = 0; plConnect(); }
+  else if (a === 'choice') { PL.mine = +b.dataset.i; plAnswer(+b.dataset.i); plRender(); }
+  else if (a === 'ou' || a === 'hl') { PL.mine = b.dataset.v; plAnswer(b.dataset.v); plRender(); }
+  else if (a === 'num') { let v = PL.draft.v; if (v === '') { const r = document.getElementById('pl-range'); if (r) v = r.value; } plAnswer(v); }
+  else if (a === 'text') plAnswer(PL.draft.v);
+  else if (a === 'list') plAnswer(String(PL.draft.v).split(/[\n,;]+/).map(s => s.trim()).filter(Boolean));
+  else if (a === 'multi') {
+    if (PL.draft.v.some(x => x === '' || isNaN(Number(x)))) { const ok = document.getElementById('pl-ok'); if (ok) { ok.style.color = 'var(--brick)'; ok.textContent = 'Fill in every row first'; } return; }
+    plAnswer(PL.draft.v.map(Number));
+  }
+  else if (a === 'rank') {
+    const i = +b.dataset.i, o = PL.draft.v, pos = o.indexOf(i);
+    if (pos >= 0) o.splice(pos, 1); else o.push(i);
+    plRender();
+  }
+  else if (a === 'rankclear') { PL.draft.v = []; plRender(); }
+  else if (a === 'ranksend') plAnswer(PL.draft.v.slice());
+}
+function plInput(e) {
+  const t = e.target;
+  if (t.id === 'pl-num') { PL.draft.v = t.value; const r = document.getElementById('pl-range'); if (r && t.value !== '') r.value = t.value; }
+  else if (t.id === 'pl-range') { PL.draft.v = t.value; const n = document.getElementById('pl-num'); if (n) n.value = t.value; }
+  else if (t.id === 'pl-text' || t.id === 'pl-list') PL.draft.v = t.value;
+  else if (t.dataset && t.dataset.m != null) PL.draft.v[+t.dataset.m] = t.value;
+}
+
+// ╔════════════════════════════════════════════════╗
 // ║ INIT                                           ║
 // ╚════════════════════════════════════════════════╝
-showPicker();
+if (IS_PLAYER) { startPlayer(); }
+else { showPicker(); olInit(); }
 </script>
 </body>
 </html>
