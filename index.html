@@ -1957,6 +1957,70 @@ body.audience-mode.aud-pointer.aud-fs #aud-fs { display: none; }
 body.screen-mode:not(.screen-live) #screen-status, body.screen-mode.aud-pointer #screen-status { display: block; }
 body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; text-align: center; padding: 0 20px; line-height: 1.6; }
 </style>
+<style id="presenter-responsive-css">
+/* ═══════════ PRESENTER CONSOLE ON TABLETS AND PHONES (CSS only) ═══════════ */
+/* The top bar wraps onto a second line instead of cutting off buttons. This applies at every width
+   (iPad Air / Pro landscape is 1180-1194px wide); when everything fits, it looks exactly as before. */
+body.presenter-mode.in-play #presenter-frame { grid-template-rows: auto minmax(0, 1fr); }
+#presenter-bar {
+  flex-wrap: wrap; white-space: normal;
+  overflow: visible; row-gap: 8px;
+  padding: 8px 18px; min-height: 56px; box-sizing: border-box;
+}
+/* Up to 900px: one scrolling column, a sticky top bar with big Prev / Reveal / Next,
+   and 16:9 slide previews so they never collapse to zero height. */
+@media (max-width: 900px) {
+  body.presenter-mode.in-play #presenter-frame {
+    display: block; left: 0;
+    overflow-x: hidden; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  #presenter-bar {
+    position: sticky; top: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; padding: 8px 10px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    white-space: normal; overflow: visible;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  #presenter-bar .pbar-title {
+    grid-row: 1; grid-column: 1 / 3; margin: 0; align-self: center;
+    font-size: 11px; letter-spacing: 0.2em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #presenter-bar .pbar-progress {
+    grid-row: 1; grid-column: 3; margin: 0; justify-self: end; align-self: center;
+    font-size: 11px; letter-spacing: 0.1em; white-space: nowrap;
+  }
+  #presenter-bar .pbar-btn { touch-action: manipulation; min-width: 0; }
+  #pbar-prev, #pbar-advance, #pbar-next {
+    grid-row: 2; min-height: 52px; padding: 8px 6px;
+    font-size: 15px; letter-spacing: 0.06em; line-height: 1.2;
+  }
+  #pbar-prev { grid-column: 1; }
+  #pbar-advance { grid-column: 2; }
+  #pbar-next { grid-column: 3; }
+  #pbar-scores, #pbar-online, #pbar-end {
+    grid-row: 3; min-height: 38px; padding: 6px 4px;
+    font-size: 11px; letter-spacing: 0.06em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #pbar-scores { grid-column: 1; }
+  #pbar-online { grid-column: 2; }
+  #pbar-end { grid-column: 3; }
+  body.presenter-mode.in-play #presenter-main { overflow: visible; padding: 12px; gap: 12px; }
+  #presenter-main .preview-wrap { flex: none; }
+  #presenter-main .preview-current,
+  #presenter-main .preview-next { flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; isolation: isolate; }
+  body.presenter-mode.in-play #presenter-side {
+    overflow: visible; border-left: none; border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #presenter-side .pside-section:last-child { flex: none; overflow: visible; }
+}
+</style>
 </head>
 <body>
 
