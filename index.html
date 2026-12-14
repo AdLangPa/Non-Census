@@ -1892,6 +1892,68 @@ textarea.pl-input { min-height: 140px; resize: vertical; font-size: 16px; }
 .pl-partial{margin-top:14px;padding:12px 14px;border:2px dashed var(--ink);font-family:var(--mono);font-size:15px;font-weight:600;line-height:1.45;background:var(--surface)}
 .pl-partial .pl-kicker{margin-bottom:4px}
 </style>
+<style id="guests-css">
+.gs-note { font-family: var(--serif); font-size: 12.5px; font-style: italic; color: var(--text-muted); line-height: 1.4; margin-bottom: 8px; }
+.gs-guest { padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-left: 2px solid var(--border-bold); margin-bottom: 6px; }
+.gs-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.gs-name { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-off); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-res { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+.gs-res.good { color: #1d6f3f; } .gs-res.bad { color: var(--brick); }
+.gs-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.gs-b { font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 5px 9px; min-width: 30px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; border-radius: 2px; }
+.gs-b:hover { border-color: var(--border-bold); background: var(--surface-hover); }
+.gs-b.sel { background: var(--ink); color: var(--manila); border-color: var(--ink); }
+.gs-b b { color: var(--brick); }
+.gs-b.sel b { color: #ffb4ae; }
+.gs-rank .gs-b { text-align: left; }
+.gs-clear { min-width: 0; color: var(--text-muted); }
+.gs-in { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 13px; padding: 5px 7px; border: 1px solid var(--border-strong); background: var(--input-bg); color: var(--text); border-radius: 2px; }
+.gs-row .gs-in { flex: 1; min-width: 0; width: auto; }
+textarea.gs-in { resize: vertical; }
+.gs-ovr { display: inline-flex; gap: 3px; }
+.gs-multi { display: grid; gap: 4px; }
+.gs-multi label { display: grid; grid-template-columns: 1fr 70px; gap: 6px; align-items: center; font-family: var(--mono); font-size: 11.5px; color: var(--text-off); }
+.gs-multi label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-num { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box; padding: 7px 10px; min-height: 36px; border: 1px solid var(--border-strong); background: var(--input-bg); color: var(--text); cursor: pointer; border-radius: 2px; font-family: var(--mono); text-align: left; }
+.gs-num:hover { border-color: var(--border-bold); }
+.gs-num.open { border: 2px solid var(--brick); }
+.gs-num-l { font-size: 11px; color: var(--text-off); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-num-v { font-size: 16px; font-weight: 800; margin-left: auto; }
+.gs-num.empty .gs-num-v { font-size: 11.5px; font-weight: 500; font-style: italic; color: var(--text-muted); font-family: var(--serif); }
+.gs-multi .gs-num { min-height: 32px; padding: 5px 10px; }
+.gs-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+.gs-key { font-family: var(--mono); font-size: 18px; font-weight: 800; padding: 9px 0; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; border-radius: 2px; touch-action: manipulation; }
+.gs-key:hover { background: var(--surface-hover); border-color: var(--border-bold); }
+.gs-key:active { background: var(--ink); color: var(--manila); }
+.gs-key.wide { grid-column: span 1; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.gs-key.go { grid-column: span 2; background: var(--ink); color: var(--manila); border-color: var(--ink); }
+.gs-judge { flex: 1; padding: 8px 6px; font-size: 13px; }
+.gs-b, .gs-num { touch-action: manipulation; }
+.ps-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.ps-btn { flex: 1; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 7px 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; border-radius: 2px; touch-action: manipulation; }
+.ps-btn:hover { border-color: var(--border-bold); background: var(--surface-hover); }
+.ps-btn.on { background: var(--ink); color: var(--manila); border-color: var(--ink); }
+#aud-fs { position: fixed; right: 18px; bottom: 18px; z-index: 9999; display: none; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 10px 14px; background: var(--ink); color: var(--manila); border: none; cursor: pointer; opacity: .85; }
+body.audience-mode.aud-pointer #aud-fs { display: block; }
+body.audience-mode.aud-pointer.aud-fs #aud-fs { display: none; }
+.gs-opts { display: grid; gap: 4px; }
+.gs-opt { display: flex; gap: 8px; align-items: center; text-align: left; padding: 7px 9px; font-family: var(--mono); font-weight: 600; }
+.gs-opt b { color: var(--brick); min-width: 12px; }
+.gs-opt.sel b { color: #ffb4ae; }
+.gs-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-txt .gs-num-v { margin-left: 0; font-size: 14px; }
+.gs-caret { display: inline-block; width: 2px; height: 1em; background: var(--brick); margin-left: 2px; vertical-align: -2px; animation: gsBlink 1s steps(1) infinite; }
+@keyframes gsBlink { 50% { opacity: 0; } }
+.gs-chips { margin-bottom: 4px; }
+.gs-chips:empty { display: none; }
+.gs-chip b { color: var(--brick); margin-left: 2px; }
+.gs-kb { margin-top: 6px; display: grid; gap: 3px; }
+.gs-kbrow { display: flex; gap: 3px; }
+.gs-kbrow .gs-key { flex: 1; min-width: 0; padding: 9px 0; font-size: 13px; }
+.gs-kbrow .gs-key.wide { flex: 1.6; font-size: 10.5px; }
+.gs-kbrow .gs-key.space { flex: 3; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+.gs-kbrow .gs-key.go { flex: 2; }
+</style>
 </head>
 <body>
 
@@ -1954,9 +2016,17 @@ textarea.pl-input { min-height: 140px; resize: vertical; font-size: 16px; }
       <div class="pside-h">Contestants</div>
       <div id="pside-scoreboard"></div>
     </div>
+    <div class="pside-section" id="pside-guests-sec" style="display:none">
+      <div class="pside-h">Guest answers</div>
+      <div id="pside-guests"></div>
+    </div>
     <div class="pside-section">
       <div class="pside-h">Online players</div>
       <div id="pside-online"></div>
+    </div>
+    <div class="pside-section">
+      <div class="pside-h">Screens</div>
+      <div id="pside-screens"></div>
     </div>
     <div class="pside-section">
       <div class="pside-h">Slide Info</div>
@@ -3550,7 +3620,7 @@ function removeScoresSlide() {
 function adjustScore(idx, delta) {
   if (!state.contestants[idx]) return;
   state.contestants[idx].score = Math.max(0, state.contestants[idx].score + delta);
-  if (state.current === slides.length - 1) renderCloseSlide();
+  renderCloseSlide();   // keeps the closing slide (and its "Up next" preview) current
   // If we're on the scores slide, rebuild it in place
   const cur = slides[state.current];
   if (cur && cur.dataset.type === 'scores') {
@@ -3724,6 +3794,7 @@ function openAudienceWindow() {
 
 // Watch for the audience window being closed; revert to solo mode if so
 setInterval(() => {
+  if (typeof ncPromoteScreen === 'function') ncPromoteScreen();
   if (role === 'presenter' && (!audienceWindow || audienceWindow.closed)) {
     role = 'solo';
     audienceWindow = null;
@@ -5923,13 +5994,14 @@ function olRenderFab() {
 }
 function olRenderPside() {
   const el = document.getElementById('pside-online'); if (!el) return;
-  if (ONLINE.status === 'off') { el.innerHTML = '<div class="po-line" style="color:var(--text-muted)">Off. Use “📱 Online play” to let the audience join from their phones.</div>'; return; }
+  if (ONLINE.status === 'off') { el.innerHTML = '<div class="po-line" style="color:var(--text-muted)">Off. Let the audience join from their phones.</div><div class="ps-btns"><button class="ps-btn" data-ps="setup">📱 Set up online play</button></div>'; return; }
   const ps = olPlayers().filter(p => p.connected), cur = ONLINE.cur;
   let h = `<div class="po-line"><b>${escHtml(ONLINE.code)}</b> · ${ps.length} player${ps.length === 1 ? '' : 's'} in</div>`;
   if (cur && cur.kind === 'q') {
     const a = olAnswered(cur.qkey);
     h += `<div class="po-line">${cur.phase === 'open' ? 'Answered' : 'Answers closed'}: <b>${a}/${ps.length}</b></div>`;
   }
+  h += `<div class="ps-btns" style="margin:6px 0 8px"><button class="ps-btn${ONLINE.view === 'join' ? ' on' : ''}" data-ps="join">${ONLINE.view === 'join' ? 'Hide QR' : 'Show QR'}</button><button class="ps-btn${ONLINE.view === 'board' ? ' on' : ''}" data-ps="board">${ONLINE.view === 'board' ? 'Hide board' : 'Leaderboard'}</button><button class="ps-btn" data-ps="setup" title="Players, settings">⋯</button></div>`;
   h += olBoard().slice(0, 5).map((p, i) => `<div class="po-top"><span>${i + 1}. ${escHtml(p.name)}</span><b>${p.score}</b></div>`).join('');
   el.innerHTML = h;
 }
@@ -5953,8 +6025,8 @@ function olRenderModal() {
         <div class="ol-code">${escHtml(ONLINE.code)}</div>
         <div class="ol-url">${url ? escHtml(url) : 'Set the site address below to get a QR code.'}</div>
         <div class="ol-btns">
-          <button class="ol-btn ${ONLINE.view === 'join' ? 'on' : 'primary'}" data-ol="view-join">${ONLINE.view === 'join' ? 'Hide join screen' : 'Show join screen (J)'}</button>
-          <button class="ol-btn ${ONLINE.view === 'board' ? 'on' : ''}" data-ol="view-board">${ONLINE.view === 'board' ? 'Hide leaderboard' : 'Show leaderboard (L)'}</button>
+          <button class="ol-btn ${ONLINE.view === 'join' ? 'on' : 'primary'}" data-ol="view-join">${ONLINE.view === 'join' ? 'Hide join screen' : 'Show join screen'}</button>
+          <button class="ol-btn ${ONLINE.view === 'board' ? 'on' : ''}" data-ol="view-board">${ONLINE.view === 'board' ? 'Hide leaderboard' : 'Show leaderboard'}</button>
           <button class="ol-btn" data-ol="copy">Copy link</button>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" data-ol="lock" ${ONLINE.locked ? 'checked' : ''}> Lock room (no new players)</label>
@@ -6001,12 +6073,21 @@ function olChanged(notify) {
   }
 }
 // Hook called from broadcastState() (host windows only)
-function olHook() { if (ONLINE.status !== 'off') olSync(false); }
+function olHook() {
+  try { if (typeof gsSync === 'function') gsSync(); } catch (e) { console.error('guest scoring', e); }
+  if (ONLINE.status !== 'off') olSync(false);
+}
 
 function olInit() {
   const $id = id => document.getElementById(id);
   $id('online-fab').addEventListener('click', e => { e.stopPropagation(); olOpenModal(); });
   const pb = $id('pbar-online'); if (pb) pb.addEventListener('click', e => { e.stopPropagation(); olOpenModal(); });
+  const ps = $id('pside-online');
+  if (ps) ps.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-ps]'); if (!b) return;
+    if (b.dataset.ps === 'join') olSetView('join'); else if (b.dataset.ps === 'board') olSetView('board'); else olOpenModal();
+  });
   $id('online-close').addEventListener('click', olCloseModal);
   $id('online-overlay').addEventListener('click', e => { if (e.target.id === 'online-overlay') olCloseModal(); });
   $id('online-modal').addEventListener('click', e => e.stopPropagation());
@@ -6049,6 +6130,294 @@ function olInit() {
   });
   setInterval(() => olRenderBig(), 1000);   // picks up solo ↔ presenter role changes
   olRenderFab(); olRenderPside();
+}
+
+// ╔════════════════════════════════════════════════╗
+// ║ GUEST ANSWERS — host types each on-stage        ║
+// ║ guest's answer; Reveal scores it with the same  ║
+// ║ standard 100-point rules as the audience.       ║
+// ╚════════════════════════════════════════════════╝
+// Per contestant (kept on state.contestants[i]):
+//   ans[qkey]  answer the host entered      auto[qkey] points already added for it
+//   ovr[qkey]  host ✓/✗ for fill-in answers res[qkey]  { pts, detail } for the panel
+// Scoring is idempotent: only the difference from auto[qkey] is ever added, so
+// revealing twice, going back and forth, or correcting an answer never double-counts.
+// The +/− buttons on the scoreboard still work for manual adjustments on top.
+const GS = { sig: "", draft: {}, pad: null };   // pad: { c, qkey, r, buf } — the on-screen number pad
+
+function gsC(c) { c.ans = c.ans || {}; c.auto = c.auto || {}; c.ovr = c.ovr || {}; c.res = c.res || {}; return c; }
+function gsOn() { return role !== 'audience' && !IS_PLAYER && state.phase === 'play' && state.scoring && state.contestants.length > 0; }
+
+function gsScoreOne(c, cur) {
+  const v = c.ans[cur.qkey];
+  let r = v != null ? olScoreOne(cur.q, cur, v) : { pts: 0, detail: '' };
+  if (v != null && c.ovr[cur.qkey] != null) r = { pts: c.ovr[cur.qkey] ? OSCORE.max : 0, detail: c.ovr[cur.qkey] ? 'Marked right' : 'Marked wrong' };
+  return r;
+}
+// Returns true if any score changed.
+function gsScore(cur) {
+  let changed = false;
+  state.contestants.forEach(c0 => {
+    const c = gsC(c0), r = gsScoreOne(c, cur), before = c.auto[cur.qkey] || 0;
+    c.res[cur.qkey] = { pts: r.pts, detail: r.detail || '' };
+    if (r.pts !== before) { c.score += r.pts - before; c.auto[cur.qkey] = r.pts; changed = true; }
+  });
+  return changed;
+}
+function gsRefreshScores() {
+  // adjustScore(…, 0) redraws every scoreboard (side panel, scores slide, close slide) and broadcasts.
+  if (state.contestants.length) adjustScore(0, 0);
+}
+// Called on every deck state change (through olHook).
+function gsSync() {
+  if (!gsOn()) { gsRender(); return; }
+  const cur = olCurrent();
+  if (cur.kind === 'q' && cur.phase === 'scored' && gsScore(cur)) { gsRefreshScores(); return; }  // refresh re-enters gsSync
+  gsRender();
+}
+
+// ---------- panel (mouse / touch only: no field ever needs a keyboard) ----------
+function gsSigOf(cur) {
+  return cur.kind === 'q' ? cur.qkey + '|' + cur.phase : cur.kind;
+}
+function gsRender(force) {
+  const sec = document.getElementById('pside-guests-sec'), el = document.getElementById('pside-guests');
+  if (!sec || !el) return;
+  if (!gsOn()) { sec.style.display = 'none'; GS.sig = ''; GS.pad = null; return; }
+  sec.style.display = '';
+  const cur = olCurrent(), sig = gsSigOf(cur) + '|' + state.contestants.length;
+  if (sig === GS.sig && !force) { gsUpdateResults(cur); return; }
+  if (sig !== GS.sig && GS.pad) { gsPadCommit(); GS.pad = null; }   // moved on with the pad open: keep what was tapped
+  GS.sig = sig;
+  if (cur.kind !== 'q') {
+    el.innerHTML = `<div class="gs-note">${cur.key && cur.key.endsWith(':hl0') ? 'Higher/Lower: answers open with the first item.' : 'Guest answers go here on question slides.'}</div>`;
+    return;
+  }
+  const status = cur.phase === 'open' ? 'Tap each guest’s answer, then Reveal to score.'
+    : cur.phase === 'locked' ? 'Scores when the last item is revealed.'
+    : 'Scored. Change an answer to rescore.';
+  el.innerHTML = `<div class="gs-note">${status}</div>` +
+    state.contestants.map((c0, i) => {
+      const c = gsC(c0);
+      return `<div class="gs-guest" data-c="${i}"><div class="gs-top"><span class="gs-name">${escHtml(c.name)}</span><span class="gs-res" data-res="${i}"></span></div>${gsInput(cur, c, i)}${gsPadHtml(cur, i)}</div>`;
+    }).join('');
+  gsUpdateResults(cur);
+}
+function gsUpdateResults(cur) {
+  const el = document.getElementById('pside-guests'); if (!el || cur.kind !== 'q') return;
+  state.contestants.forEach((c0, i) => {
+    const c = gsC(c0), box = el.querySelector(`[data-res="${i}"]`); if (!box) return;
+    const r = cur.phase === 'scored' ? c.res[cur.qkey] : null, has = c.ans[cur.qkey] != null;
+    box.className = 'gs-res' + (r ? (r.pts > 0 ? ' good' : ' bad') : '');
+    box.textContent = r ? '+' + r.pts : (has ? '✓ entered' : '—');
+    box.title = r && r.detail ? r.detail : '';
+  });
+}
+const gsFmt = v => v == null || v === '' ? '' : String(v);
+function gsNumBtn(cur, i, v, r, label) {
+  const pad = GS.pad, open = pad && pad.c === i && pad.qkey === cur.qkey && (pad.r == null ? r == null : pad.r === r);
+  const shown = open ? pad.buf : gsFmt(v);
+  return `<button class="gs-num${open ? ' open' : ''}${shown === '' ? ' empty' : ''}" data-gs="pad" data-c="${i}"${r != null ? ` data-r="${r}"` : ''}>${label ? `<span class="gs-num-l">${escHtml(label)}</span>` : ''}<span class="gs-num-v">${shown === '' ? 'tap to enter' : escHtml(shown)}</span></button>`;
+}
+function gsTextBtn(cur, i, v, hint, mode) {
+  const pad = GS.pad, open = pad && pad.c === i && pad.qkey === cur.qkey && pad.mode === (mode || 'text');
+  const shown = open ? pad.buf : gsFmt(v);
+  return `<button class="gs-num gs-txt${open ? ' open' : ''}${shown === '' ? ' empty' : ''}" data-gs="${mode === 'list' ? 'kbl' : 'kb'}" data-c="${i}"><span class="gs-num-v">${shown === '' ? escHtml(hint) : escHtml(shown) + (open ? '<i class="gs-caret"></i>' : '')}</span></button>`;
+}
+function gsInput(cur, c, i) {
+  const q = cur.q, kind = olKind(q), v = c.ans[cur.qkey], spec = olSpec(q, cur.idx);
+  const btn = (val, label, title, extra) => `<button class="gs-b${extra || ''}${JSON.stringify(v) === JSON.stringify(val) ? ' sel' : ''}" data-gs="set" data-c="${i}" data-v='${escHtml(JSON.stringify(val))}' title="${escHtml(title || '')}">${escHtml(label)}</button>`;
+  switch (kind) {
+    case 'choice': return `<div class="gs-opts">${spec.options.map((o, k) => `<button class="gs-b gs-opt${v === k ? ' sel' : ''}" data-gs="set" data-c="${i}" data-v="${k}"><b>${String.fromCharCode(65 + k)}</b><span>${escHtml(o)}</span></button>`).join('')}</div>`;
+    case 'ou': return `<div class="gs-row">${btn('over', 'Over')}${btn('under', 'Under')}</div>`;
+    case 'hl': return `<div class="gs-row">${btn('higher', 'Higher')}${btn('lower', 'Lower')}</div>`;
+    case 'num': return gsNumBtn(cur, i, v, null, spec.pct ? '%' : (q.unit || '').trim());
+    case 'text': {
+      // Enter what the guest said; it's judged exactly like an audience answer.
+      const ov = c.ovr[cur.qkey], showOvr = cur.phase === 'scored' && v != null;
+      return gsTextBtn(cur, i, v, 'their answer') + (showOvr ? `<div class="gs-row" style="margin-top:4px"><span class="gs-note" style="margin:0 4px 0 0">Overrule:</span><button class="gs-b${ov === true ? ' sel' : ''}" data-gs="ovr" data-c="${i}" data-v="1">✓</button><button class="gs-b${ov === false ? ' sel' : ''}" data-gs="ovr" data-c="${i}" data-v="0">✗</button></div>` : '');
+    }
+    case 'list': {
+      const items = Array.isArray(v) ? v : [];
+      return `<div class="gs-row gs-chips">${items.map((x, k) => `<button class="gs-b gs-chip" data-gs="rm" data-c="${i}" data-k="${k}" title="Remove">${escHtml(x)} <b>×</b></button>`).join('')}</div>` +
+        gsTextBtn(cur, i, null, items.length ? 'add another' : 'add what they named', 'list');
+    }
+    case 'multi': return `<div class="gs-multi">${spec.rows.map((lab, r) => gsNumBtn(cur, i, v ? v[r] : null, r, lab)).join('')}</div>`;
+    case 'rank': {
+      const order = GS.draft[i + '|' + cur.qkey] || v || [];
+      return `<div class="gs-note" style="margin:2px 0 4px">Tap in the guest’s order, #1 first</div><div class="gs-row gs-rank">${spec.items.map(({ i: k, n }) => {
+        const pos = order.indexOf(k);
+        return `<button class="gs-b${pos >= 0 ? ' sel' : ''}" data-gs="rank" data-c="${i}" data-v="${k}">${pos >= 0 ? '<b>' + (pos + 1) + '</b> ' : ''}${escHtml(n)}</button>`;
+      }).join('')}<button class="gs-b gs-clear" data-gs="rankclear" data-c="${i}" title="Start over">↺</button></div>`;
+    }
+  }
+  return '';
+}
+function gsPadHtml(cur, i) {
+  const pad = GS.pad; if (!pad || pad.c !== i || pad.qkey !== cur.qkey) return '';
+  if (pad.mode === 'text' || pad.mode === 'list') {
+    const row = s => `<div class="gs-kbrow">${s.split('').map(ch => `<button class="gs-key" data-gs="key" data-k="${ch}">${ch}</button>`).join('')}</div>`;
+    return `<div class="gs-kb">${row('1234567890')}${row('QWERTYUIOP')}${row('ASDFGHJKL')}<div class="gs-kbrow">${'ZXCVBNM'.split('').map(ch => `<button class="gs-key" data-gs="key" data-k="${ch}">${ch}</button>`).join('')}<button class="gs-key" data-gs="key" data-k="back">⌫</button></div>
+      <div class="gs-kbrow"><button class="gs-key wide" data-gs="key" data-k="clear">Clear</button><button class="gs-key space" data-gs="key" data-k="space">space</button>${pad.mode === 'list' ? '<button class="gs-key wide" data-gs="key" data-k="add">＋ Add</button>' : ''}<button class="gs-key wide go" data-gs="key" data-k="done">Done ›</button></div></div>`;
+  }
+  const k = (v, cls) => `<button class="gs-key${cls ? ' ' + cls : ''}" data-gs="key" data-k="${v}">${v === 'back' ? '⌫' : v}</button>`;
+  return `<div class="gs-pad">${['7','8','9','4','5','6','1','2','3','.','0','back'].map(x => k(x)).join('')}
+    <button class="gs-key wide" data-gs="key" data-k="clear">Clear</button><button class="gs-key wide go" data-gs="key" data-k="done">Done ›</button></div>`;
+}
+
+// ---------- editing ----------
+function gsSet(i, val, soft, tcur) {
+  const now = olCurrent(), cur = tcur || now, c = state.contestants[i];
+  if (cur.kind !== 'q' || !c) return;
+  gsC(c);
+  const isNow = now.kind === 'q' && now.qkey === cur.qkey;
+  const scored = isNow ? now.phase === 'scored' : !!c.res[cur.qkey];   // an earlier, already-scored question rescored too
+  if (val == null || val === '' || (Array.isArray(val) && !val.length)) delete c.ans[cur.qkey];
+  else c.ans[cur.qkey] = val;
+  delete c.ovr[cur.qkey];             // a changed answer clears an old ✓/✗
+  if (scored && gsScore(cur)) gsRefreshScores();
+  if (!isNow) return;
+  if (soft) gsUpdateResults(cur); else gsRender(true);
+}
+// The question a field belongs to (may differ from the slide now showing).
+function gsCtx(qkey) {
+  const [id, ix] = String(qkey).split('#'), q = currentEpisode && (currentEpisode.questions || []).find(x => x.id === id);
+  return q ? { kind: 'q', q, qkey, idx: ix != null ? +ix : null } : { kind: 'none' };
+}
+// Write the number pad's value into the answer it belongs to.
+function gsPadCommit() {
+  const pad = GS.pad; if (!pad) return;
+  const cur = gsCtx(pad.qkey), c = state.contestants[pad.c]; if (cur.kind !== 'q' || !c) return;
+  gsC(c);
+  const keep = GS.pad; GS.pad = null;   // gsSet re-renders; don't draw the pad mid-commit
+  if (pad.mode === 'text') { gsSet(pad.c, olClean(cur.q, 'text', pad.buf), true, cur); GS.pad = keep; return; }
+  if (pad.mode === 'list') {
+    const item = olClean(cur.q, 'text', pad.buf);
+    if (item) { const list = (c.ans[cur.qkey] || []).slice(); if (!list.some(x => olNorm(x) === olNorm(item))) list.push(item); gsSet(pad.c, list, true, cur); }
+    keep.buf = ''; GS.pad = keep; return;
+  }
+  const f = parseFloat(pad.buf), val = pad.buf !== '' && isFinite(f) ? f : null;
+  if (pad.r == null) gsSet(pad.c, val, true, cur);
+  else {
+    const n = (cur.q.options || []).length, arr = Array.isArray(c.ans[cur.qkey]) ? c.ans[cur.qkey].slice() : new Array(n).fill(null);
+    arr[pad.r] = val == null ? null : Math.max(0, Math.min(100, val));
+    gsSet(pad.c, arr.some(x => x != null) ? arr : null, true, cur);
+  }
+  GS.pad = keep;
+}
+function gsPadOpen(i, r, cur, mode) {
+  const c = gsC(state.contestants[i]), v = c.ans[cur.qkey];
+  mode = mode || 'num';
+  GS.pad = { c: i, qkey: cur.qkey, r, mode, buf: mode === 'list' ? '' : gsFmt(r == null ? v : (v ? v[r] : null)) };
+}
+// After Done: hop to the next box (next breakdown row, then the next guest).
+function gsPadNext(cur) {
+  const pad = GS.pad; GS.pad = null; if (!pad) return;
+  const rows = olKind(cur.q) === 'multi' ? (cur.q.options || []).length : 0;
+  if (rows && pad.r < rows - 1) return gsPadOpen(pad.c, pad.r + 1, cur);
+  if (pad.c < state.contestants.length - 1) gsPadOpen(pad.c + 1, rows ? 0 : null, cur, pad.mode);
+}
+function gsInit() {
+  const el = document.getElementById('pside-guests'); if (!el) return;
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-gs]'); if (!b || b.tagName !== 'BUTTON') return;
+    const cur = olCurrent(); if (cur.kind !== 'q') return;
+    const a = b.dataset.gs, i = +b.dataset.c;
+    if (a === 'key') {
+      const pad = GS.pad, k = b.dataset.k; if (!pad) return;
+      if (k === 'done') { gsPadCommit(); gsPadNext(cur); }
+      else if (k === 'add') gsPadCommit();
+      else if (k === 'clear') pad.buf = '';
+      else if (pad.mode !== 'num') {
+        if (k === 'back') pad.buf = pad.buf.slice(0, -1);
+        else if (pad.buf.length < 40) pad.buf += k === 'space' ? ' ' : (pad.buf === '' || pad.buf.endsWith(' ') ? k : k.toLowerCase());
+      }
+      else if (k === 'back') pad.buf = pad.buf.slice(0, -1);
+      else if (k === '.') { if (!pad.buf.includes('.')) pad.buf = (pad.buf || '0') + '.'; }
+      else if (pad.buf.length < 9) pad.buf = pad.buf === '0' ? k : pad.buf + k;
+      return gsRender(true);
+    }
+    if (a === 'pad' || a === 'kb' || a === 'kbl') {
+      const r = b.dataset.r != null ? +b.dataset.r : null, pad = GS.pad, mode = a === 'pad' ? 'num' : a === 'kb' ? 'text' : 'list';
+      if (pad && pad.c === i && pad.r === r && pad.mode === mode) { gsPadCommit(); GS.pad = null; return gsRender(true); }   // tap again to close
+      if (pad) gsPadCommit();
+      gsPadOpen(i, r, cur, mode); return gsRender(true);
+    }
+    if (GS.pad) { gsPadCommit(); GS.pad = null; }
+    const c = gsC(state.contestants[i]);
+    if (a === 'set') {
+      const val = JSON.parse(b.dataset.v);
+      gsSet(i, JSON.stringify(c.ans[cur.qkey]) === JSON.stringify(val) ? null : val);   // tap again to clear
+    } else if (a === 'rm') {
+      const list = (c.ans[cur.qkey] || []).slice(); list.splice(+b.dataset.k, 1);
+      gsSet(i, list.length ? list : null);
+    } else if (a === 'ovr') {
+      const val = b.dataset.v === '1';
+      if (c.ovr[cur.qkey] === val) delete c.ovr[cur.qkey]; else c.ovr[cur.qkey] = val;
+      if (cur.phase === 'scored' && gsScore(cur)) gsRefreshScores();
+      gsRender(true);
+    } else if (a === 'rank') {
+      const key = i + '|' + cur.qkey, n = (cur.q.items || []).length, k = +b.dataset.v;
+      let order = GS.draft[key] || (c.ans[cur.qkey] ? c.ans[cur.qkey].slice() : []);
+      if (order.length >= n) order = [];           // complete → start a fresh order
+      if (!order.includes(k)) order.push(k);
+      if (order.length === n) { delete GS.draft[key]; gsSet(i, order); }
+      else { GS.draft[key] = order; gsRender(true); }
+    } else if (a === 'rankclear') {
+      delete GS.draft[i + '|' + cur.qkey]; gsSet(i, null);
+    }
+  });
+  gsRender(true);
+}
+
+// ╔════════════════════════════════════════════════╗
+// ║ SCREENS — extra audience windows (one per        ║
+// ║ display on this computer) + a full-screen button ║
+// ╚════════════════════════════════════════════════╝
+const NC_SCREENS = [];   // extra audience windows beyond the first
+function ncAddScreen() {
+  const url = window.location.href.split('#')[0] + '#audience';
+  if (!audienceWindow || audienceWindow.closed) { openAudienceWindow(); return; }
+  const w = window.open(url, 'non-census-audience-' + Date.now(), 'width=1280,height=800');
+  if (!w) { alert('Popup blocked. Please allow popups for this site, then try again.'); return; }
+  NC_SCREENS.push(w);
+  ncRenderScreens();
+}
+function ncOpenScreens() {
+  return [audienceWindow, ...NC_SCREENS].filter(w => w && !w.closed);
+}
+// If the first audience window is closed but another is still open, keep presenting.
+function ncPromoteScreen() {
+  if (audienceWindow && !audienceWindow.closed) return;
+  const next = NC_SCREENS.find(w => w && !w.closed);
+  if (next) { audienceWindow = next; NC_SCREENS.splice(NC_SCREENS.indexOf(next), 1); }
+}
+function ncRenderScreens() {
+  const el = document.getElementById('pside-screens'); if (!el) return;
+  const n = ncOpenScreens().length;
+  if (el.dataset.n === String(n)) return;   // only redraw when the count changes
+  el.dataset.n = String(n);
+  el.innerHTML = `<div class="po-line">${n} audience screen${n === 1 ? '' : 's'} open</div>
+    <div class="ps-btns"><button class="ps-btn" data-ps="screen">＋ Add a screen</button></div>
+    <div class="gs-note" style="margin:6px 0 0">Drag the new window to another display, then click it and press its “Full screen” button.</div>`;
+}
+function ncInitScreens() {
+  const el = document.getElementById('pside-screens');
+  if (el) el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-ps="screen"]')) ncAddScreen(); });
+  setInterval(() => { ncPromoteScreen(); ncRenderScreens(); }, 1000);
+  ncRenderScreens();
+  // Audience windows: a Full screen button that appears when the mouse moves (or the screen is touched).
+  if (role === 'audience') {
+    const b = document.createElement('button'); b.id = 'aud-fs'; b.textContent = '⛶ Full screen';
+    b.addEventListener('click', e => { e.stopPropagation(); const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); });
+    document.body.appendChild(b);
+    let t = null;
+    const wake = () => { document.body.classList.add('aud-pointer'); clearTimeout(t); t = setTimeout(() => document.body.classList.remove('aud-pointer'), 2500); };
+    ['mousemove', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+    const fs = () => document.body.classList.toggle('aud-fs', !!(document.fullscreenElement || document.webkitFullscreenElement));
+    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
+  }
 }
 
 // ╔════════════════════════════════════════════════╗
@@ -6279,7 +6648,8 @@ function plInput(e) {
 // ║ INIT                                           ║
 // ╚════════════════════════════════════════════════╝
 if (IS_PLAYER) { startPlayer(); }
-else { showPicker(); olInit(); }
+else { showPicker(); olInit(); gsInit(); }
+try { ncInitScreens(); } catch (e) { console.error('screens', e); }
 </script>
 </body>
 </html>
