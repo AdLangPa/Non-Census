@@ -1035,12 +1035,10 @@ body::before {
 #presenter-frame {
   position: fixed; top: 0; left: 0; right: 0; bottom: 0;
   display: none; z-index: 80;
-  grid-template-columns: minmax(0, 1fr) clamp(240px, 28vw, 360px);
-  grid-template-rows: 56px 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   background: var(--bg);
 }
-#presenter-main { min-width: 0; }
-#presenter-side { min-width: 0; }
 body.presenter-mode.in-play #presenter-frame { display: grid; }
 
 
@@ -1067,7 +1065,6 @@ body.presenter-mode:not(.in-play) #audience-status { display: inline-flex; }
 }
 
 #presenter-bar {
-  grid-column: 1 / -1; grid-row: 1;
   display: flex; align-items: center; gap: 10px;
   padding: 0 18px; border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -1099,11 +1096,6 @@ body.presenter-mode:not(.in-play) #audience-status { display: inline-flex; }
 .pbar-btn.ghost { color: var(--text-muted); }
 .pbar-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
 
-#presenter-main {
-  grid-column: 1; grid-row: 2;
-  display: flex; flex-direction: column;
-  padding: 18px; gap: 14px; overflow: hidden;
-}
 .preview-wrap {
   flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 6px;
 }
@@ -1133,14 +1125,7 @@ body.presenter-mode:not(.in-play) #audience-status { display: inline-flex; }
 .preview-slot .slide * { transition: none !important; }
 .preview-slot .click-prompt { display: none !important; }
 
-#presenter-side {
-  grid-column: 2; grid-row: 2;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-  display: flex; flex-direction: column; overflow: hidden;
-}
 .pside-section { padding: 16px 18px; border-bottom: 1px solid var(--border); }
-.pside-section:last-child { border-bottom: none; flex: 1; overflow-y: auto; }
 .pside-h {
   font-family: var(--mono); font-size: 10px;
   letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent);
@@ -1693,13 +1678,6 @@ body.audience-mode.audience-waiting #audience-waiting { display: flex; }
   .ct-card { grid-template-columns: 1fr; }
   .q-list-wrap { position: relative; }
   .field-grid.cols-2 { grid-template-columns: 1fr; }
-  body.presenter-mode.in-play #presenter-frame {
-    left: 0;
-    grid-template-columns: 1fr;
-    grid-template-rows: 56px auto 1fr;
-  }
-  body.presenter-mode.in-play #presenter-main { grid-column: 1; grid-row: 2; }
-  body.presenter-mode.in-play #presenter-side { grid-column: 1; grid-row: 3; border-left: none; border-top: 1px solid var(--border); }
 }
 </style>
 <style id="online-css">
@@ -1811,6 +1789,19 @@ body.audience-mode #online-fab, body.player-mode #online-fab, body.presenter-mod
 .jo-rank { font-family: var(--mono); font-weight: 700; font-size: 4vmin; color: var(--brick); }
 .jo-name { font-family: var(--display); font-weight: 800; font-size: 4.4vmin; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jo-score { font-family: var(--mono); font-weight: 700; font-size: 4.4vmin; }
+/* Small "scan to play" QR in the corner of the big screen (toggle: Corner QR / Q key) */
+#corner-qr {
+  position: fixed; right: 2vmin; bottom: 2vmin; z-index: 7900; display: none;
+  align-items: center; gap: 1.4vmin; padding: 1.2vmin;
+  background: #fff; color: var(--ink); border: 0.45vmin solid var(--ink); box-shadow: 0.8vmin 0.8vmin 0 var(--ink);
+  pointer-events: none;
+}
+#corner-qr.on { display: flex; }
+#corner-qr .cq-qr { width: 15vmin; height: 15vmin; }
+#corner-qr .cq-qr svg { width: 100%; height: 100%; display: block; }
+#corner-qr .cq-k { font-family: var(--mono); font-size: 1.7vmin; letter-spacing: 0.18em; text-transform: uppercase; color: var(--steel); }
+#corner-qr .cq-code { font-family: var(--mono); font-weight: 700; font-size: 4.2vmin; letter-spacing: 0.12em; color: var(--brick); line-height: 1.1; }
+body.presenter-mode #corner-qr, body.player-mode #corner-qr { display: none !important; }
 @media (max-aspect-ratio: 1/1) { .jo-wrap { flex-direction: column; } .jo-side { align-items: center; text-align: center; } .jo-qr { width: 56vmin; height: 56vmin; } }
 
 /* ═══════════ PHONE (player) VIEW ═══════════ */
@@ -1958,32 +1949,87 @@ body.screen-mode:not(.screen-live) #screen-status, body.screen-mode.aud-pointer 
 body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; text-align: center; padding: 0 20px; line-height: 1.6; }
 </style>
 <style id="presenter-responsive-css">
-/* ═══════════ PRESENTER CONSOLE ON TABLETS AND PHONES (CSS only) ═══════════ */
-/* The top bar wraps onto a second line instead of cutting off buttons. This applies at every width
-   (iPad Air / Pro landscape is 1180-1194px wide); when everything fits, it looks exactly as before. */
-body.presenter-mode.in-play #presenter-frame { grid-template-rows: auto minmax(0, 1fr); }
+/* ═══════════ PRESENTER CONSOLE: TABS (Show · Guests · Online) ═══════════ */
+/* Header = the bar (Prev / Reveal / Next, on every tab) + the tab strip. Body = one pane at a time. */
+#presenter-head { position: relative; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--border); }
 #presenter-bar {
   flex-wrap: wrap; white-space: normal;
-  overflow: visible; row-gap: 8px;
+  overflow: visible; row-gap: 8px; border-bottom: 1px solid var(--border);
   padding: 8px 18px; min-height: 56px; box-sizing: border-box;
 }
-/* Up to 900px: one scrolling column, a sticky top bar with big Prev / Reveal / Next,
-   and 16:9 slide previews so they never collapse to zero height. */
+#presenter-bar .pbar-btn { touch-action: manipulation; }
+#pbar-prev, #pbar-advance, #pbar-next { min-height: 40px; padding: 8px 18px; font-size: 13px; }
+#pbar-advance { min-width: 150px; }
+#presenter-tabs { display: flex; gap: 0; padding: 0 18px; }
+.ptab {
+  flex: 0 1 180px; min-height: 44px; padding: 8px 14px;
+  font-family: var(--mono); font-size: 12px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;
+  background: transparent; color: var(--text-muted); border: none; border-bottom: 3px solid transparent;
+  cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+.ptab:hover { color: var(--text); }
+.ptab.on { color: var(--accent); border-bottom-color: var(--accent); }
+.ptab-badge { margin-left: 8px; font-size: 11px; letter-spacing: 0.04em; color: var(--text-off); font-weight: 700; }
+.ptab-badge:empty { display: none; }
+.ptab-badge.warn { color: var(--brick); }
+#presenter-body { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.ptab-pane { display: none; }
+.ptab-pane.on { display: block; }
+.ptab-pane[data-pane="guests"].on, .ptab-pane[data-pane="online"].on { max-width: 760px; margin: 0 auto; }
+
+/* Show tab: small previews in a side column, the question big and readable */
+.ptab-pane[data-pane="show"].on {
+  display: grid; grid-template-columns: clamp(190px, 22vw, 300px) minmax(0, 1fr);
+  align-items: start; min-height: 100%;
+}
+.pshow-previews { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-right: 1px solid var(--border); position: sticky; top: 0; }
+.pshow-previews .preview-wrap { flex: none; }
+.pshow-previews .preview-current,
+.pshow-previews .preview-next { flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; isolation: isolate; }
+.pshow-main { min-width: 0; }
+.pshow-kind { font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.25em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.pshow-kind:empty { display: none; }
+.pshow-q { font-family: var(--serif); font-size: clamp(20px, 2.4vw, 30px); font-weight: 700; line-height: 1.3; color: var(--text); }
+.pshow-q em { color: var(--accent); font-style: normal; }
+.pshow-q .pshow-sub { display: block; margin-top: 8px; font-size: 0.62em; font-weight: 400; color: var(--text-off); }
+.pshow-opts { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--serif); font-size: clamp(15px, 1.5vw, 18px); }
+.pshow-opts li { padding: 5px 10px; border: 1px solid var(--border); background: var(--bg); }
+.pshow-opts li b { font-family: var(--mono); color: var(--text-muted); margin-right: 8px; }
+.pshow-opts li.ok { border-color: #1d6f3f; border-left-width: 4px; }
+.pshow-opts li.ok b { color: #1d6f3f; }
+.pshow-status { margin-top: 10px; font-family: var(--mono); font-size: 12px; color: var(--text-off); letter-spacing: 0.04em; }
+.pshow-status:empty { display: none; }
+.pshow-status b { color: var(--text); }
+.pshow-main .pside-host-notes { font-size: 16px; }
+.pshow-main .pside-meta { font-size: 14px; }
+
+/* Read-only totals (scoring is done in Guest answers) */
+#pside-scoreboard .sb-row { grid-template-columns: 1fr auto; }
+
+/* Guest answers: slider for percentage guesses */
+.gs-sl { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
+.gs-sl input[type="range"] { width: 100%; height: 40px; margin: 0; accent-color: var(--brick); touch-action: pan-y; }
+.gs-sl .gs-key { padding: 6px 0; font-size: 20px; }
+.gs-sl-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.gs-sl-v { font-family: var(--mono); font-size: 24px; font-weight: 800; color: var(--text); }
+.gs-sl.empty .gs-sl-v, .gs-sl-top.empty .gs-sl-v { font-size: 12px; font-weight: 500; font-style: italic; color: var(--text-muted); font-family: var(--serif); }
+.gs-sl-top .gs-b { padding: 3px 8px; font-size: 11px; }
+.gs-sl.empty input[type="range"] { opacity: 0.55; }
+
+/* Up to 900px (iPad portrait, phones): one scrolling page, sticky header with big Prev / Reveal / Next */
 @media (max-width: 900px) {
   body.presenter-mode.in-play #presenter-frame {
     display: block; left: 0;
     overflow-x: hidden; overflow-y: auto;
     -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   }
+  #presenter-head { position: sticky; top: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
   #presenter-bar {
-    position: sticky; top: 0; z-index: 30;
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px; padding: 8px 10px;
     padding-top: max(8px, env(safe-area-inset-top));
     padding-left: max(10px, env(safe-area-inset-left));
     padding-right: max(10px, env(safe-area-inset-right));
-    white-space: normal; overflow: visible;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
   #presenter-bar .pbar-title {
     grid-row: 1; grid-column: 1 / 3; margin: 0; align-self: center;
@@ -1994,32 +2040,30 @@ body.presenter-mode.in-play #presenter-frame { grid-template-rows: auto minmax(0
     grid-row: 1; grid-column: 3; margin: 0; justify-self: end; align-self: center;
     font-size: 11px; letter-spacing: 0.1em; white-space: nowrap;
   }
-  #presenter-bar .pbar-btn { touch-action: manipulation; min-width: 0; }
+  #presenter-bar .pbar-btn { min-width: 0; }
   #pbar-prev, #pbar-advance, #pbar-next {
-    grid-row: 2; min-height: 52px; padding: 8px 6px;
+    grid-row: 2; min-height: 52px; min-width: 0; padding: 8px 6px;
     font-size: 15px; letter-spacing: 0.06em; line-height: 1.2;
   }
   #pbar-prev { grid-column: 1; }
   #pbar-advance { grid-column: 2; }
   #pbar-next { grid-column: 3; }
-  #pbar-scores, #pbar-online, #pbar-end {
-    grid-row: 3; min-height: 38px; padding: 6px 4px;
-    font-size: 11px; letter-spacing: 0.06em;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  #pbar-end { grid-row: 1; grid-column: 3; display: none; }
+  #presenter-tabs { padding: 0 max(10px, env(safe-area-inset-left)); }
+  .ptab { flex: 1 1 0; min-width: 0; padding: 8px 4px; letter-spacing: 0.1em; }
+  .ptab-badge { margin-left: 5px; }
+  #presenter-body { overflow: visible; padding-bottom: env(safe-area-inset-bottom); }
+  .ptab-pane[data-pane="show"].on { display: block; }
+  .pshow-previews {
+    position: static; border-right: none; border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px;
   }
-  #pbar-scores { grid-column: 1; }
-  #pbar-online { grid-column: 2; }
-  #pbar-end { grid-column: 3; }
-  body.presenter-mode.in-play #presenter-main { overflow: visible; padding: 12px; gap: 12px; }
-  #presenter-main .preview-wrap { flex: none; }
-  #presenter-main .preview-current,
-  #presenter-main .preview-next { flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; isolation: isolate; }
-  body.presenter-mode.in-play #presenter-side {
-    overflow: visible; border-left: none; border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  #presenter-side .pside-section:last-child { flex: none; overflow: visible; }
+  .pside-section { padding: 14px 12px; }
+  .pshow-q { font-size: 21px; }
+  /* End Presenter moves into the Online tab on small screens */
+  .pend-mobile { display: block !important; }
 }
+.pend-mobile { display: none; }
 </style>
 </head>
 <body>
@@ -2054,55 +2098,87 @@ body.presenter-mode.in-play #presenter-frame { grid-template-rows: auto minmax(0
 
 <!-- Presenter Mode UI (shown only when in presenter mode, replaces deck) -->
 <div id="presenter-frame">
-  <div id="presenter-bar">
-    <div class="pbar-title">Non-Census <em>Presenter</em></div>
-    <div class="pbar-progress" id="pbar-progress"></div>
-    <button class="pbar-btn" id="pbar-prev">← Prev</button>
-    <button class="pbar-btn primary" id="pbar-advance">Reveal</button>
-    <button class="pbar-btn" id="pbar-next">Next →</button>
-    <button class="pbar-btn" id="pbar-scores">Show Scores</button>
-    <button class="pbar-btn" id="pbar-online">📱 Online play</button>
-    <button class="pbar-btn ghost" id="pbar-end">End Presenter</button>
-  </div>
-  <div id="presenter-main">
-    <div class="preview-wrap">
-      <div class="preview-label">Audience now sees</div>
-      <div class="preview-current" id="preview-current">
-        <div class="preview-slot" id="preview-slot-current"></div>
-      </div>
+  <div id="presenter-head">
+    <div id="presenter-bar">
+      <div class="pbar-title">Non-Census <em>Presenter</em></div>
+      <div class="pbar-progress" id="pbar-progress"></div>
+      <button class="pbar-btn" id="pbar-prev">← Prev</button>
+      <button class="pbar-btn primary" id="pbar-advance">Reveal</button>
+      <button class="pbar-btn" id="pbar-next">Next →</button>
+      <button class="pbar-btn ghost" id="pbar-end">End Presenter</button>
     </div>
-    <div class="preview-wrap">
-      <div class="preview-label">Up next</div>
-      <div class="preview-next" id="preview-next">
-        <div class="preview-slot" id="preview-slot-next"></div>
-      </div>
+    <div id="presenter-tabs" role="tablist">
+      <button class="ptab" role="tab" data-ptab="show">Show</button>
+      <button class="ptab" role="tab" data-ptab="guests">Guests<span class="ptab-badge" id="ptab-badge-guests"></span></button>
+      <button class="ptab" role="tab" data-ptab="online">Online<span class="ptab-badge" id="ptab-badge-online"></span></button>
     </div>
   </div>
-  <div id="presenter-side">
-    <div class="pside-section">
-      <div class="pside-h">Contestants</div>
-      <div id="pside-scoreboard"></div>
-    </div>
-    <div class="pside-section" id="pside-guests-sec" style="display:none">
-      <div class="pside-h">Guest answers</div>
-      <div id="pside-guests"></div>
-    </div>
-    <div class="pside-section">
-      <div class="pside-h">Online players</div>
-      <div id="pside-online"></div>
-    </div>
-    <div class="pside-section">
-      <div class="pside-h">Screens</div>
-      <div id="pside-screens"></div>
-    </div>
-    <div class="pside-section">
-      <div class="pside-h">Slide Info</div>
-      <div class="pside-meta" id="pside-meta"></div>
-    </div>
-    <div class="pside-section">
-      <div class="pside-h">Host Notes</div>
-      <div class="pside-host-notes" id="pside-notes"></div>
-    </div>
+  <div id="presenter-body">
+    <!-- Tab 1: what's on screen, the question, notes, what's next -->
+    <section class="ptab-pane" data-pane="show">
+      <div class="pshow-previews">
+        <div class="preview-wrap">
+          <div class="preview-label">On screen now</div>
+          <div class="preview-current" id="preview-current">
+            <div class="preview-slot" id="preview-slot-current"></div>
+          </div>
+        </div>
+        <div class="preview-wrap">
+          <div class="preview-label">Up next</div>
+          <div class="preview-next" id="preview-next">
+            <div class="preview-slot" id="preview-slot-next"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pshow-main">
+        <div class="pside-section pshow-qsec">
+          <div class="pshow-kind" id="pshow-kind"></div>
+          <div class="pshow-q" id="pshow-q"></div>
+          <div class="pshow-status" id="pshow-status"></div>
+        </div>
+        <div class="pside-section">
+          <div class="pside-h">Host Notes</div>
+          <div class="pside-host-notes" id="pside-notes"></div>
+        </div>
+        <div class="pside-section">
+          <div class="pside-h">Answer &amp; Source</div>
+          <div class="pside-meta" id="pside-meta"></div>
+        </div>
+        <div class="pside-section pshow-nextsec">
+          <div class="pside-h">Up next</div>
+          <div class="pside-meta" id="pshow-next"></div>
+        </div>
+      </div>
+    </section>
+    <!-- Tab 2: guests' answers and their scores -->
+    <section class="ptab-pane" data-pane="guests">
+      <div class="pside-section">
+        <div class="pside-h">Guest scores on the big screen</div>
+        <div class="ps-btns" style="margin-top:0"><button class="ps-btn" id="pbar-scores">Show scores</button></div>
+      </div>
+      <div class="pside-section" id="pside-guests-sec" style="display:none">
+        <div class="pside-h">Guest answers</div>
+        <div id="pside-guests"></div>
+      </div>
+      <div class="pside-section">
+        <div class="pside-h">Totals</div>
+        <div id="pside-scoreboard"></div>
+      </div>
+    </section>
+    <!-- Tab 3: audience on phones, QR, leaderboard, extra screens -->
+    <section class="ptab-pane" data-pane="online">
+      <div class="pside-section">
+        <div class="pside-h">Audience on phones</div>
+        <div id="pside-online"></div>
+      </div>
+      <div class="pside-section">
+        <div class="pside-h">Screens</div>
+        <div id="pside-screens"></div>
+      </div>
+      <div class="pside-section pend-mobile">
+        <div class="ps-btns" style="margin-top:0"><button class="ps-btn" id="pend-mobile">End presenter</button></div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -2110,7 +2186,7 @@ body.presenter-mode.in-play #presenter-frame { grid-template-rows: auto minmax(0
 <div id="join-overlay"></div>
 
 <!-- ═══ Online play: host launcher + control panel ═══ -->
-<button id="online-fab" type="button" title="Let the audience join from their phones (J = join screen, L = leaderboard)"><span class="dot"></span><span id="online-fab-label">Online play</span></button>
+<button id="online-fab" type="button" title="Let the audience join from their phones (J = join screen, Q = corner QR, L = leaderboard)"><span class="dot"></span><span id="online-fab-label">Online play</span></button>
 <div id="online-overlay">
   <div id="online-modal" role="dialog" aria-label="Online play">
     <div id="online-modal-title"><span>Online play</span><button type="button" id="online-close" aria-label="Close">✕</button></div>
@@ -3776,7 +3852,7 @@ document.addEventListener('keydown', e => {
   } else if (e.code === 'ArrowLeft') {
     e.preventDefault(); handleRetreat();
   } else if (e.code === 'KeyS' && state.phase === 'play' && state.scoring) {
-    e.preventDefault(); showScores();
+    e.preventDefault(); toggleScores();
   }
 });
 
@@ -4012,15 +4088,67 @@ const pbarEnd = document.getElementById('pbar-end');
 if (pbarPrev) pbarPrev.addEventListener('click', e => { e.stopPropagation(); handleRetreat(); });
 if (pbarNext) pbarNext.addEventListener('click', e => { e.stopPropagation(); goTo(state.current + 1); });
 if (pbarAdvance) pbarAdvance.addEventListener('click', e => { e.stopPropagation(); handleAdvance(); });
-if (pbarScores) pbarScores.addEventListener('click', e => { e.stopPropagation(); showScores(); });
-if (pbarEnd) pbarEnd.addEventListener('click', e => {
+if (pbarScores) pbarScores.addEventListener('click', e => { e.stopPropagation(); toggleScores(); });
+function endPresenter(e) {
   e.stopPropagation();
   if (audienceWindow && !audienceWindow.closed) audienceWindow.close();
   role = 'solo';
   audienceWindow = null;
   document.body.classList.remove('presenter-mode');
   updatePresenterSurface();
+}
+if (pbarEnd) pbarEnd.addEventListener('click', endPresenter);
+const pendMobile = document.getElementById('pend-mobile');
+if (pendMobile) pendMobile.addEventListener('click', endPresenter);
+
+// ─── PRESENTER TABS: Show · Guests · Online ───
+const PTAB_KEY = 'nonCensus.presenter.tab';
+let presTab = 'show';
+try { const t = localStorage.getItem(PTAB_KEY); if (t === 'show' || t === 'guests' || t === 'online') presTab = t; } catch (e) {}
+function setPresTab(t) {
+  presTab = t;
+  try { localStorage.setItem(PTAB_KEY, t); } catch (e) {}
+  document.querySelectorAll('#presenter-tabs .ptab').forEach(b => {
+    const on = b.dataset.ptab === t;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#presenter-body .ptab-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+  if (t === 'show' && role === 'presenter' && state.phase === 'play') updatePresenterSurface();   // previews need a visible slot to size
+}
+document.getElementById('presenter-tabs').addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-ptab]'); if (b) setPresTab(b.dataset.ptab);
 });
+setPresTab(presTab);
+// Little counters on the tab labels so the host can see what needs attention without switching.
+function presTabBadges() {
+  const g = document.getElementById('ptab-badge-guests'), o = document.getElementById('ptab-badge-online');
+  if (g) {
+    let t = '', warn = false;
+    try {
+      const cur = typeof olCurrent === 'function' ? olCurrent() : null;
+      if (cur && cur.kind === 'q' && typeof gsOn === 'function' && gsOn()) {
+        const n = state.contestants.length, done = state.contestants.filter(c => c.ans && c.ans[cur.qkey] != null).length;
+        t = done + '/' + n; warn = cur.phase === 'open' && done < n;
+      }
+    } catch (x) {}
+    g.textContent = t; g.classList.toggle('warn', warn);
+  }
+  if (o) {
+    let t = '';
+    try { if (ONLINE.status !== 'off') t = olPlayers().filter(p => p.connected).length + ' in'; } catch (x) {}
+    o.textContent = t;
+  }
+}
+
+// Guest scores on the big screen: one button shows them, the same button takes them away again.
+function scoresOnScreen() { const s = slides[state.current]; return !!(s && s.dataset.type === 'scores'); }
+function toggleScores() {
+  if (scoresOnScreen()) {
+    const back = state.showScoresAfter >= 1 && state.showScoresAfter < state.current ? state.showScoresAfter : state.current - 1;
+    goTo(back);   // goTo removes the synthetic scores slide when leaving it
+  } else showScores();
+}
 
 // Render a slide preview into a slot, scaled to fit.
 function renderSlidePreview(slotEl, slideEl, opts = {}) {
@@ -4154,7 +4282,9 @@ function updatePresenterSurface() {
   }
   pbarPrev.disabled = state.current <= 1;
   pbarNext.disabled = state.current >= slides.length - 1;
-  pbarScores.disabled = !state.scoring || !state.contestants.length || (cur && cur.dataset.type === 'scores');
+  pbarScores.disabled = !state.scoring || !state.contestants.length;
+  pbarScores.textContent = scoresOnScreen() ? 'Hide scores' : 'Show scores';
+  pbarScores.classList.toggle('on', scoresOnScreen());
 
   // Scoreboard
   renderPresenterScoreboard();
@@ -4169,6 +4299,65 @@ function updatePresenterSurface() {
 
   // Meta panel: slide kind, source, etc.
   psMeta.innerHTML = renderSlideMeta(cur);
+
+  // Show tab: the question in big type, and a line about what comes next
+  renderShowQuestion(cur);
+  const nx = document.getElementById('pshow-next');
+  if (nx) nx.innerHTML = next ? slideTitleHtml(next) : '<em style="color:var(--text-muted);">End of episode</em>';
+  presTabBadges();
+}
+
+// One-line description of any slide (for "Up next").
+function slideTitleHtml(slide) {
+  if (!slide) return '';
+  const t = slide.dataset.type;
+  const q = slide.dataset.qid && currentEpisode ? (currentEpisode.questions || []).find(x => x.id === slide.dataset.qid) : null;
+  if (t === 'question' && q) return `<strong>${escHtml(formatLabelForType(q.type))}</strong> — ${safeRich(q.text || '')}`;
+  if (t === 'content' && q) return `<strong>Content slide</strong>${q.heading ? ' — ' + escHtml(String(q.heading).slice(0, 120)) : ''}`;
+  if (t === 'contestant' && currentEpisode) {
+    const c = currentEpisode.contestants && currentEpisode.contestants[parseInt(slide.dataset.cidx, 10)];
+    return `<strong>Contestant intro</strong>${c ? ' — ' + escHtml(c.name) : ''}`;
+  }
+  if (t === 'scores') return '<strong>Guest scores</strong>';
+  return renderSlideMeta(slide) || '<em style="color:var(--text-muted);">Framing slide</em>';
+}
+
+// The question, readable at a glance (the slide previews are only a reminder of what's on screen).
+function renderShowQuestion(cur) {
+  const kindEl = document.getElementById('pshow-kind'), qEl = document.getElementById('pshow-q'), stEl = document.getElementById('pshow-status');
+  if (!qEl) return;
+  let kind = '', html = '', status = '';
+  const q = cur && cur.dataset.qid && currentEpisode ? (currentEpisode.questions || []).find(x => x.id === cur.dataset.qid) : null;
+  if (cur && cur.dataset.type === 'question' && q) {
+    kind = formatLabelForType(q.type);
+    html = safeRich(q.text || '');
+    if (q.type === 'name_as_many' && q.prompt) html += `<span class="pshow-sub">${safeRich(q.prompt)}</span>`;
+    if ((q.type === 'two_choice' || q.type === 'multiple_choice') && Array.isArray(q.options)) {
+      html += '<ul class="pshow-opts">' + q.options.map((o, k) => `<li class="${k === q.correct ? 'ok' : ''}"><b>${String.fromCharCode(65 + k)}</b>${escHtml(olPlain(o.text || ''))}${k === q.correct ? ' ✓' : ''}</li>`).join('') + '</ul>';
+    } else if (q.type === 'over_under' && q.number != null) {
+      html += `<span class="pshow-sub">Over or under <strong>${escHtml(q.number)}%</strong>?</span>`;
+    } else if (q.type === 'higher_lower' && Array.isArray(q.items)) {
+      const k = slideKey(state.current), step = typeof state.revealed[k] === 'number' ? state.revealed[k] : 0;
+      const idx = Math.floor((step - 1) / 2);
+      if (step > 0 && q.items[idx]) html += `<span class="pshow-sub">Item ${idx + 1} of ${q.items.length}: <strong>${escHtml(olPlain(q.items[idx].answer || ''))}</strong></span>`;
+    }
+    // Who has answered so far
+    const bits = [];
+    try {
+      const oc = olCurrent();
+      if (oc.kind === 'q') {
+        if (gsOn()) bits.push(`Guests: <b>${state.contestants.filter(c => c.ans && c.ans[oc.qkey] != null).length}/${state.contestants.length}</b> entered`);
+        if (ONLINE.status !== 'off') bits.push(`Online: <b>${olAnswered(oc.qkey)}/${olPlayers().filter(p => p.connected).length}</b> answered`);
+        if (oc.phase === 'scored') bits.push('<b>Revealed</b>');
+      }
+    } catch (x) {}
+    status = bits.join(' · ');
+  } else if (cur) {
+    html = slideTitleHtml(cur);
+  }
+  if (kindEl) kindEl.textContent = kind;
+  qEl.innerHTML = html;
+  if (stEl) stEl.innerHTML = status;
 }
 
 function renderSlideMeta(slide) {
@@ -4226,17 +4415,9 @@ function renderPresenterScoreboard() {
     const row = document.createElement('div');
     row.className = 'sb-row' + (isLeading ? ' leading' : '');
     row.innerHTML = `
-      <button class="sb-btn minus" data-i="${i}" data-d="-1" title="−1">−</button>
       <span class="sb-name">${escHtml(c.name)}</span>
-      <span class="sb-pts">${c.score}</span>
-      <button class="sb-btn sb-plus" data-i="${i}" data-d="1" title="+1">+</button>`;
+      <span class="sb-pts">${c.score}</span>`;
     psScoreboard.appendChild(row);
-  });
-  psScoreboard.querySelectorAll('.sb-btn').forEach(b => {
-    b.addEventListener('click', e => {
-      e.stopPropagation();
-      adjustScore(parseInt(b.dataset.i, 10), parseInt(b.dataset.d, 10));
-    });
   });
 }
 
@@ -5643,6 +5824,7 @@ const ONLINE = {
   peer: null, code: null, status: 'off',  // off | connecting | open | reconnecting
   err: '', conns: new Map(), players: {}, order: [], seq: 0,
   view: null,        // null | 'join' | 'board'  (what the big screen shows)
+  corner: false,     // small "scan to play" QR in a corner of the big screen, on top of any slide
   locked: false,     // refuse brand-new players
   cur: null, sig: '', modal: false, notifyT: null,
 };
@@ -5743,7 +5925,7 @@ function olOpenPeer(code, attempt) {
 function olStop(wipe) {
   olBroadcast({ t: 'ended' });
   try { if (ONLINE.peer) ONLINE.peer.destroy(); } catch (e) {}
-  ONLINE.peer = null; ONLINE.status = 'off'; ONLINE.conns.clear(); if (ONLINE.screens) ONLINE.screens.clear(); ONLINE.view = null; ONLINE.sig = ''; ONLINE.cur = null;
+  ONLINE.peer = null; ONLINE.status = 'off'; ONLINE.conns.clear(); if (ONLINE.screens) ONLINE.screens.clear(); ONLINE.view = null; ONLINE.corner = false; ONLINE.sig = ''; ONLINE.cur = null;
   if (wipe) { try { localStorage.removeItem(OL_ROOM_KEY); } catch (e) {} ONLINE.players = {}; ONLINE.order = []; ONLINE.seq = 0; ONLINE.code = null; }
   olChanged(true);
 }
@@ -5995,6 +6177,10 @@ function olSendBoard(p) {
   const b = olBoard();
   olSend(p, { t: 'board', top: b.slice(0, 8).map(x => ({ n: x.name, s: x.score, me: x.id === p.id })), score: p.score, rank: olRankOf(p), of: b.length });
 }
+function olToggleCorner() {
+  ONLINE.corner = !ONLINE.corner;
+  olChanged(true);
+}
 function olSetView(v) {
   ONLINE.view = ONLINE.view === v ? null : v;
   if (ONLINE.view === 'board') olPlayers().forEach(olSendBoard);
@@ -6013,6 +6199,7 @@ function olPublic() {
   const ps = olPlayers();
   return {
     code: ONLINE.code, url: olJoinUrl(), view: olScoresUp() ? null : ONLINE.view, status: ONLINE.status,
+    corner: !!ONLINE.corner,
     count: ps.filter(p => p.connected).length,
     names: ps.slice(-40).map(p => ({ n: p.name, c: p.connected })),
     board: olBoard().slice(0, 8).map(p => ({ n: p.name, s: p.score })),
@@ -6041,10 +6228,24 @@ function olBoardHtml(info) {
   return `<div class="jo-board"><div class="jo-kicker" style="text-align:center">Audience</div><div class="jo-title">Leader<em>board</em></div>${rows}</div>`;
 }
 // The big screen = the solo window or the audience window (never the presenter console).
+let olCornerSig = '';
+function olRenderCorner(info) {
+  let el = document.getElementById('corner-qr');
+  const visible = !!(info && info.corner && info.url && !info.view) && role !== 'presenter' && !IS_PLAYER;
+  const sig = visible ? info.url + '|' + info.code + (window.qrcode ? '' : 'x') : '';
+  if (sig === olCornerSig && (el || !visible)) return;
+  olCornerSig = sig;
+  if (!visible) { if (el) { el.classList.remove('on'); el.innerHTML = ''; } return; }
+  if (!el) { el = document.createElement('div'); el.id = 'corner-qr'; document.body.appendChild(el); }
+  const qr = olQr(info.url);
+  el.innerHTML = `<div class="cq-qr">${qr || ''}</div><div class="cq-txt"><div class="cq-k">Play along</div><div class="cq-code">${escHtml(info.code || '')}</div></div>`;
+  el.classList.add('on');
+}
 function olRenderBig(info) {
   const el = document.getElementById('join-overlay'); if (!el) return;
   if (info === undefined) info = role === 'audience' ? olAudInfo : olPublic();
   else if (role === 'audience') olAudInfo = info;
+  try { olRenderCorner(info); } catch (e) {}
   const visible = !!(info && info.view) && role !== 'presenter' && !IS_PLAYER;
   const sig = visible ? JSON.stringify(info) + (info.view === 'join' && !window.qrcode ? 'x' : '') : '';
   if (sig === olBigSig) return;
@@ -6076,8 +6277,12 @@ function olRenderPside() {
     const a = olAnswered(cur.qkey);
     h += `<div class="po-line">${cur.phase === 'open' ? 'Answered' : 'Answers closed'}: <b>${a}/${ps.length}</b></div>`;
   }
-  h += `<div class="ps-btns" style="margin:6px 0 8px"><button class="ps-btn${ONLINE.view === 'join' ? ' on' : ''}" data-ps="join">${ONLINE.view === 'join' ? 'Hide QR' : 'Show QR'}</button><button class="ps-btn${ONLINE.view === 'board' ? ' on' : ''}" data-ps="board">${ONLINE.view === 'board' ? 'Hide board' : 'Leaderboard'}</button><button class="ps-btn" data-ps="setup" title="Players, settings">⋯</button></div>`;
-  h += olBoard().slice(0, 5).map((p, i) => `<div class="po-top"><span>${i + 1}. ${escHtml(p.name)}</span><b>${p.score}</b></div>`).join('');
+  h += `<div class="ps-btns" style="margin:6px 0 4px"><button class="ps-btn${ONLINE.view === 'join' ? ' on' : ''}" data-ps="join">${ONLINE.view === 'join' ? 'Hide full-screen QR' : 'Full-screen QR'}</button><button class="ps-btn${ONLINE.corner ? ' on' : ''}" data-ps="corner">${ONLINE.corner ? 'Hide corner QR' : 'Corner QR'}</button><button class="ps-btn${ONLINE.view === 'board' ? ' on' : ''}" data-ps="board">${ONLINE.view === 'board' ? 'Hide leaderboard' : 'Leaderboard'}</button></div>`;
+  h += `<div class="gs-note" style="margin:2px 0 10px">Corner QR stays in a corner of the big screen over every slide until you hide it.${olScoresUp() && ONLINE.view ? ' The full-screen QR and leaderboard wait while guest scores are up.' : ''}</div>`;
+  const board = olBoard();
+  h += `<div class="pside-h" style="margin:10px 0 6px">Online scores</div>`;
+  h += board.length ? board.map((p, i) => `<div class="po-top"><span>${i + 1}. ${escHtml(p.name)}${p.connected ? '' : ' <i style="color:var(--text-muted)">(left)</i>'}</span><b>${p.score}</b></div>`).join('') : '<div class="po-line" style="color:var(--text-muted)">Nobody has joined yet.</div>';
+  h += `<div class="ps-btns" style="margin-top:10px"><button class="ps-btn" data-ps="setup">Players &amp; settings</button></div>`;
   el.innerHTML = h;
 }
 
@@ -6103,6 +6308,7 @@ function olRenderModal() {
         <div class="ol-btns">
           <button class="ol-btn ${ONLINE.view === 'join' ? 'on' : 'primary'}" data-ol="view-join">${ONLINE.view === 'join' ? 'Hide join screen' : 'Show join screen'}</button>
           <button class="ol-btn ${ONLINE.view === 'board' ? 'on' : ''}" data-ol="view-board">${ONLINE.view === 'board' ? 'Hide leaderboard' : 'Show leaderboard'}</button>
+          <button class="ol-btn ${ONLINE.corner ? 'on' : ''}" data-ol="corner">${ONLINE.corner ? 'Hide corner QR' : 'Corner QR'}</button>
           <button class="ol-btn" data-ol="copy">Copy link</button>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:12px"><input type="checkbox" data-ol="lock" ${ONLINE.locked ? 'checked' : ''}> Lock room (no new players)</label>
@@ -6146,6 +6352,7 @@ function olCloseModal() { ONLINE.modal = false; ONLINE.modalMode = 'online'; doc
 // One place that refreshes every host-side surface. notify=true also pings the audience window.
 function olChanged(notify) {
   olRenderBig(); olRenderFab(); olRenderPside();
+  try { presTabBadges(); if (role === 'presenter' && state.phase === 'play') renderShowQuestion(slides[state.current]); } catch (e) {}
   if (ONLINE.modal) olRenderModalSafe();
   if (notify) {
     clearTimeout(ONLINE.notifyT);
@@ -6166,7 +6373,7 @@ function olInit() {
   if (ps) ps.addEventListener('click', e => {
     e.stopPropagation();
     const b = e.target.closest('[data-ps]'); if (!b) return;
-    if (b.dataset.ps === 'join') olSetView('join'); else if (b.dataset.ps === 'board') olSetView('board'); else olOpenModal();
+    if (b.dataset.ps === 'join') olSetView('join'); else if (b.dataset.ps === 'board') olSetView('board'); else if (b.dataset.ps === 'corner') olToggleCorner(); else olOpenModal();
   });
   $id('online-close').addEventListener('click', olCloseModal);
   $id('online-overlay').addEventListener('click', e => { if (e.target.id === 'online-overlay') olCloseModal(); });
@@ -6181,6 +6388,7 @@ function olInit() {
     else if (a === 'stop') { if (confirm('Close the room and forget all players and scores?')) olStop(true); }
     else if (a === 'view-join') olSetView('join');
     else if (a === 'view-board') olSetView('board');
+    else if (a === 'corner') olToggleCorner();
     else if (a === 'copyscreen') { const u = olScreenUrl(); if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }).catch(() => {}); }
     else if (a === 'copy') { const u = olJoinUrl(); if (u && navigator.clipboard) navigator.clipboard.writeText(u).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }).catch(() => {}); }
     else if (a === 'kick') {
@@ -6208,6 +6416,7 @@ function olInit() {
     if (document.getElementById('studio').classList.contains('visible') || ONLINE.modal) return;
     if (e.code === 'KeyJ') { e.preventDefault(); olSetView('join'); }
     else if (e.code === 'KeyL') { e.preventDefault(); olSetView('board'); }
+    else if (e.code === 'KeyQ') { e.preventDefault(); olToggleCorner(); }
   });
   setInterval(() => olRenderBig(), 1000);   // picks up solo ↔ presenter role changes
   olRenderFab(); olRenderPside();
@@ -6285,6 +6494,7 @@ function gsRender(force) {
   gsUpdateResults(cur);
 }
 function gsUpdateResults(cur) {
+  try { presTabBadges(); if (role === 'presenter' && state.phase === 'play') renderShowQuestion(slides[state.current]); } catch (e) {}
   const el = document.getElementById('pside-guests'); if (!el || cur.kind !== 'q') return;
   state.contestants.forEach((c0, i) => {
     const c = gsC(c0), box = el.querySelector(`[data-res="${i}"]`); if (!box) return;
@@ -6312,7 +6522,7 @@ function gsInput(cur, c, i) {
     case 'choice': return `<div class="gs-opts">${spec.options.map((o, k) => `<button class="gs-b gs-opt${v === k ? ' sel' : ''}" data-gs="set" data-c="${i}" data-v="${k}"><b>${String.fromCharCode(65 + k)}</b><span>${escHtml(o)}</span></button>`).join('')}</div>`;
     case 'ou': return `<div class="gs-row">${btn('over', 'Over')}${btn('under', 'Under')}</div>`;
     case 'hl': return `<div class="gs-row">${btn('higher', 'Higher')}${btn('lower', 'Lower')}</div>`;
-    case 'num': return gsNumBtn(cur, i, v, null, spec.pct ? '%' : (q.unit || '').trim());
+    case 'num': return spec.pct ? gsSliderHtml(i, v) : gsNumBtn(cur, i, v, null, (q.unit || '').trim());
     case 'text': {
       // Enter what the guest said; it's judged exactly like an audience answer.
       const ov = c.ovr[cur.qkey], showOvr = cur.phase === 'scored' && v != null;
@@ -6333,6 +6543,12 @@ function gsInput(cur, c, i) {
     }
   }
   return '';
+}
+// Percentage guesses: drag the slider, nudge with − / + for an exact number.
+function gsSliderHtml(i, v) {
+  const has = v != null && v !== '' && isFinite(+v), val = has ? Math.max(0, Math.min(100, Math.round(+v))) : 50;
+  return `<div class="gs-sl-top${has ? '' : ' empty'}"><span class="gs-sl-v" data-slv="${i}">${has ? val + '%' : 'drag to enter'}</span>${has ? `<button class="gs-b gs-clear" data-gs="slclear" data-c="${i}" title="Clear">Clear</button>` : ''}</div>
+    <div class="gs-sl${has ? '' : ' empty'}" data-slw="${i}"><button class="gs-key" data-gs="slstep" data-c="${i}" data-d="-1" aria-label="Minus 1">−</button><input type="range" min="0" max="100" step="1" value="${val}" data-gs="slider" data-c="${i}" aria-label="Guess in percent"><button class="gs-key" data-gs="slstep" data-c="${i}" data-d="1" aria-label="Plus 1">+</button></div>`;
 }
 function gsPadHtml(cur, i) {
   const pad = GS.pad; if (!pad || pad.c !== i || pad.qkey !== cur.qkey) return '';
@@ -6427,6 +6643,11 @@ function gsInit() {
     }
     if (GS.pad) { gsPadCommit(); GS.pad = null; }
     const c = gsC(state.contestants[i]);
+    if (a === 'slstep') {
+      const v0 = c.ans[cur.qkey], base = v0 != null && isFinite(+v0) ? Math.round(+v0) : 50;
+      return gsSet(i, Math.max(0, Math.min(100, base + (+b.dataset.d))));
+    }
+    if (a === 'slclear') return gsSet(i, null);
     if (a === 'set') {
       const val = JSON.parse(b.dataset.v);
       gsSet(i, JSON.stringify(c.ans[cur.qkey]) === JSON.stringify(val) ? null : val);   // tap again to clear
@@ -6449,6 +6670,19 @@ function gsInit() {
       delete GS.draft[i + '|' + cur.qkey]; gsSet(i, null);
     }
   });
+  // Slider: show the number while dragging (no redraw, so the drag isn't interrupted); save it on release.
+  el.addEventListener('input', e => {
+    const t = e.target; if (!t || t.dataset.gs !== 'slider') return;
+    const i = +t.dataset.c, lab = el.querySelector(`[data-slv="${i}"]`), w = el.querySelector(`[data-slw="${i}"]`);
+    if (lab) { lab.textContent = t.value + '%'; lab.parentElement.classList.remove('empty'); }
+    if (w) w.classList.remove('empty');
+  });
+  el.addEventListener('change', e => {
+    const t = e.target; if (!t || t.dataset.gs !== 'slider') return;
+    const cur = olCurrent(); if (cur.kind !== 'q') return;
+    gsSet(+t.dataset.c, Math.max(0, Math.min(100, Math.round(+t.value))));
+  });
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => el.addEventListener(ev, e => { if (e.target && e.target.dataset && e.target.dataset.gs === 'slider') e.stopPropagation(); }, { passive: true }));
   gsRender(true);
 }
 
