@@ -2003,6 +2003,16 @@ body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; tex
 .pshow-main .pside-host-notes { font-size: 16px; }
 .pshow-main .pside-meta { font-size: 14px; }
 
+/* Guests tab: what's on screen + the question + where the reveal stands */
+.pguest-ctx { display: grid; grid-template-columns: clamp(150px, 32%, 280px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.pguest-prev .preview-current { flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; isolation: isolate; margin-top: 6px; }
+.pguest-qtext { font-size: clamp(17px, 1.9vw, 23px); }
+.pguest-qtext .pshow-opts { font-size: 15px; }
+.pshow-step { margin-top: 10px; padding: 7px 10px; border-left: 3px solid var(--accent); background: var(--bg); font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.pshow-step:empty { display: none; }
+.pshow-step b { color: var(--accent); }
+.pshow-step .nx { display: block; color: var(--text-off); }
+
 /* Read-only totals (scoring is done in Guest answers) */
 #pside-scoreboard .sb-row { grid-template-columns: 1fr auto; }
 
@@ -2060,6 +2070,8 @@ body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; tex
   }
   .pside-section { padding: 14px 12px; }
   .pshow-q { font-size: 21px; }
+  .pguest-ctx { grid-template-columns: minmax(120px, 40%) minmax(0, 1fr); gap: 10px; }
+  .pguest-qtext { font-size: 17px; }
   /* End Presenter moves into the Online tab on small screens */
   .pend-mobile { display: block !important; }
 }
@@ -2134,6 +2146,7 @@ body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; tex
         <div class="pside-section pshow-qsec">
           <div class="pshow-kind" id="pshow-kind"></div>
           <div class="pshow-q" id="pshow-q"></div>
+          <div class="pshow-step" id="pshow-step"></div>
           <div class="pshow-status" id="pshow-status"></div>
         </div>
         <div class="pside-section">
@@ -2152,6 +2165,19 @@ body.screen-mode #audience-waiting > div:last-child { letter-spacing: .12em; tex
     </section>
     <!-- Tab 2: guests' answers and their scores -->
     <section class="ptab-pane" data-pane="guests">
+      <div class="pside-section pguest-ctx">
+        <div class="pguest-prev">
+          <div class="preview-label">On screen now</div>
+          <div class="preview-current" id="preview-guests">
+            <div class="preview-slot" id="preview-slot-guests"></div>
+          </div>
+        </div>
+        <div class="pguest-q">
+          <div class="pshow-kind" id="pguest-kind"></div>
+          <div class="pshow-q pguest-qtext" id="pguest-q"></div>
+          <div class="pshow-step" id="pguest-step"></div>
+        </div>
+      </div>
       <div class="pside-section">
         <div class="pside-h">Guest scores on the big screen</div>
         <div class="ps-btns" style="margin-top:0"><button class="ps-btn" id="pbar-scores">Show scores</button></div>
@@ -4113,7 +4139,7 @@ function setPresTab(t) {
     b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   document.querySelectorAll('#presenter-body .ptab-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
-  if (t === 'show' && role === 'presenter' && state.phase === 'play') updatePresenterSurface();   // previews need a visible slot to size
+  if ((t === 'show' || t === 'guests') && role === 'presenter' && state.phase === 'play') updatePresenterSurface();   // previews need a visible slot to size
 }
 document.getElementById('presenter-tabs').addEventListener('click', e => {
   e.stopPropagation();
@@ -4207,9 +4233,11 @@ function updatePresenterSurface() {
   // Only render presenter frame contents when actually in play presenter mode
   if (role !== 'presenter' || state.phase !== 'play') return;
 
-  // Current preview
+  // Current preview (Show tab, and again at the top of the Guests tab)
   const cur = slides[state.current];
   renderSlidePreview(psSlotCurrent, cur);
+  const psSlotGuests = document.getElementById('preview-slot-guests');
+  if (psSlotGuests) renderSlidePreview(psSlotGuests, cur);
   // Next preview (un-revealed for question slides)
   const next = slides[state.current + 1];
   renderSlidePreview(psSlotNext, next, { unrevealed: true, emptyText: '— end of episode —' });
@@ -4323,9 +4351,39 @@ function slideTitleHtml(slide) {
 }
 
 // The question, readable at a glance (the slide previews are only a reminder of what's on screen).
+// Where the reveal stands on this slide, in words, plus what the Reveal button does next.
+function revealStepHtml(cur) {
+  if (!cur || !cur.classList.contains('q-slide')) return '';
+  const k = slideKey(state.current), rv = state.revealed[k], n = typeof rv === 'number' ? rv : 0;
+  const nextLbl = pbarAdvance ? pbarAdvance.textContent : '';
+  const nx = nextLbl ? `<span class="nx">Next press: ${escHtml(nextLbl)}</span>` : '';
+  let phase = '';
+  try { const oc = olCurrent(); if (oc.kind === 'q') phase = oc.phase; } catch (x) {}
+  const enter = phase === 'open' ? ' Enter guest answers now.' : phase === 'locked' ? ' Answers are locked; scores come with the last reveal.' : phase === 'scored' ? ' Scored.' : '';
+  const rank = cur.querySelector('.q-rank-stage'), hl = cur.querySelector('.q-hl-current'), gb = cur.querySelector('.q-break-rows[data-gb-total]');
+  if (rank) {
+    const total = parseInt(rank.dataset.rankTotal, 10) || 0;
+    return `<b>${n === 0 ? 'Nothing revealed yet' : n >= total ? 'Full order revealed' : 'Revealed #1–#' + n + ' of ' + total}</b>.${enter}${nx}`;
+  }
+  if (gb) {
+    const total = parseInt(gb.dataset.gbTotal, 10) || 0;
+    return `<b>${n === 0 ? 'No rows revealed yet' : n >= total ? 'All ' + total + ' rows revealed' : n + ' of ' + total + ' rows revealed'}</b>.${enter}${nx}`;
+  }
+  if (hl) {
+    const items = hl.querySelectorAll('.q-hl-item-card').length;
+    if (n === 0) return `<b>Not started</b>. The first press shows item 1; answers open then.${nx}`;
+    const item = Math.floor((n - 1) / 2) + 1;
+    return `<b>Item ${item} of ${items}: ${n % 2 === 1 ? 'shown, not revealed' : 'revealed'}</b>.${n % 2 === 1 ? ' Enter higher or lower for each guest now.' : ''}${nx}`;
+  }
+  return `<b>${cur.classList.contains('revealed') ? 'Answer revealed' : 'Not revealed yet'}</b>.${enter}${nx}`;
+}
 function renderShowQuestion(cur) {
-  const kindEl = document.getElementById('pshow-kind'), qEl = document.getElementById('pshow-q'), stEl = document.getElementById('pshow-status');
-  if (!qEl) return;
+  const p = showQuestionParts(cur), step = revealStepHtml(cur);
+  const put = (id, v, text) => { const el = document.getElementById(id); if (el) { if (text) el.textContent = v; else el.innerHTML = v; } };
+  put('pshow-kind', p.kind, true); put('pshow-q', p.html); put('pshow-status', p.status); put('pshow-step', step);
+  put('pguest-kind', p.kind, true); put('pguest-q', p.html); put('pguest-step', step);
+}
+function showQuestionParts(cur) {
   let kind = '', html = '', status = '';
   const q = cur && cur.dataset.qid && currentEpisode ? (currentEpisode.questions || []).find(x => x.id === cur.dataset.qid) : null;
   if (cur && cur.dataset.type === 'question' && q) {
@@ -4355,9 +4413,7 @@ function renderShowQuestion(cur) {
   } else if (cur) {
     html = slideTitleHtml(cur);
   }
-  if (kindEl) kindEl.textContent = kind;
-  qEl.innerHTML = html;
-  if (stEl) stEl.innerHTML = status;
+  return { kind, html, status };
 }
 
 function renderSlideMeta(slide) {
@@ -4428,6 +4484,7 @@ function scaleFrames() {
   const h = window.innerHeight;
   const scale = Math.min(w / 1280, h / 720);
   document.querySelectorAll('.slide-frame').forEach(frame => {
+    if (frame.closest('.preview-slot')) return;   // previews are sized by fitSlideInSlot
     frame.style.transform = `scale(${scale})`;
   });
 }
